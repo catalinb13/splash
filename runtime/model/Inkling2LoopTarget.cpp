@@ -357,6 +357,31 @@ bool Inkling2LoopTarget::addTapped(PrefillStep &step, const metal::MetalBuffer &
                                 taps[0]->destination);
 }
 
+// A full layer's key or value projection (or its key/value pair) of `input`
+// and the taps projections of the same rows in one column-tile dispatch
+// (Linear::addColumnFloats), each output the bits of its own dispatch,
+// where it takes them: a step of one or two rows, the taps single float
+// segments of one type and destination.
+bool Inkling2LoopTarget::addTapped(PrefillStep &step, const metal::MetalBuffer &input,
+                                   const ops::Projection &projection, const metal::MetalBuffer &output,
+                                   std::span<const ops::Projection *const> taps,
+                                   std::span<const metal::MetalBuffer> tapOutputs) const {
+  const ops::Linear &linear = this->linear(step);
+  std::array<ops::FloatProjection, 2> floats{};
+  if (taps.empty() || taps.size() > floats.size() || taps.size() != tapOutputs.size()) return false;
+  for (size_t i = 0; i < taps.size(); ++i) {
+    const ops::Projection &p = *taps[i];
+    const std::vector<ops::QuantizedSegment> &segments = p.blocks().segments;
+    if (segments.size() != 1 || !segments.front().isFloat() || p.rotation || p.destination != taps[0]->destination)
+      return false;
+    floats[i] = {&segments.front(), tapOutputs[i], p.outputSize, 0,
+                 linear.ggufFloatTile(step.rows, p.outputSize, segments.front().formatId)};
+  }
+  return linear.addColumnFloats(step.graph, {.input = input, .output = output, .scratch = step.buffers.linearScratch},
+                                projection, linear.plan(projection, step.rows), std::span(floats).first(taps.size()),
+                                taps[0]->destination);
+}
+
 // A prompt sequence's history through the command's reads of spilled K/V
 // (QwenTarget::addPrefillMixer), attended by the prepare, split and reduce; a
 // decode lane's from its pages, which this target's dense layout never
