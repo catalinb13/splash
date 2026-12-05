@@ -274,9 +274,11 @@ void Qwen4ExpTarget::addLoop(PrefillStep &step, uint32_t index) const {
   const Qwen4LoopPass &gates = adapter.passes[pass - 1];
   if (layer == loop.first) {
     // The entry's projection input: the exit's norm, then the anchor's.
-    ops::HyperConnection::addNorm(step.graph, h.streams, adapter.exitNorm, {}, h.normalized, {}, hs, rows);
+    ops::HyperConnection::addNorm(step.graph, h.streams, adapter.exitNorm, {}, h.normalized, {}, hs, rows,
+                                  operators_.hyperNormTile(rows));
     ops::RowCopy::add(step.graph, h.normalized, {0, width, 0}, h.loopInput, {0, 2 * width, 0}, rows, width);
-    ops::HyperConnection::addNorm(step.graph, h.loopAnchor, adapter.anchorNorm, {}, h.normalized, {}, hs, rows);
+    ops::HyperConnection::addNorm(step.graph, h.loopAnchor, adapter.anchorNorm, {}, h.normalized, {}, hs, rows,
+                                  operators_.hyperNormTile(rows));
     ops::RowCopy::add(step.graph, h.normalized, {0, width, 0}, h.loopInput, {0, 2 * width, width}, rows, width);
     addLoopProjection(step, h.loopInput, adapter.entryDown, adapter.entryUp);
     ops::HyperConnection::addLoopEntry(step.graph,
@@ -287,7 +289,8 @@ void Qwen4ExpTarget::addLoop(PrefillStep &step, uint32_t index) const {
   const auto mixer = std::ranges::find(adapter.mixers, layer, &Qwen4LoopMixer::layer);
   if (mixer == adapter.mixers.end()) return;
   const Qwen4LoopGates &mixerGates = gates.mixers[static_cast<size_t>(mixer - adapter.mixers.begin())];
-  ops::HyperConnection::addNorm(step.graph, h.loopExit, mixer->norm, {}, h.normalized, {}, hs, rows);
+  ops::HyperConnection::addNorm(step.graph, h.loopExit, mixer->norm, {}, h.normalized, {}, hs, rows,
+                                operators_.hyperNormTile(rows));
   addLoopProjection(step, h.normalized, mixer->down, mixer->up);
   ops::HyperConnection::addLoopMixer(step.graph, h.streams, h.loopDelta, mixerGates.first, mixerGates.second, hs,
                                      rows);
