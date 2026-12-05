@@ -8,6 +8,12 @@
 # Context 262,144; KV bf16; prefixes persist across restarts; the engram
 # (shard 2, Q8_0) gets a 1023 MiB row cache.
 #
+# Measured on this M1 Max (same build, authors' sampling, 256K, bf16 KV):
+#   no loop   63.0 tok/s median (60.5-65.7)
+#   loop T=3  36.6 tok/s  -> 0.58x, matching incoai/splash#979's 0.58
+#   loop T=2  46 tok/s expected (0.75x), use mlx/default_t2 to get it
+# #125 (column tile) is neutral here: 61.8 (release) -> 63.0 (+1.9%)
+#
 # Network: binds the Tailscale address alone; tailscale must be up first.
 #   sudo tailscale up
 # SPLASH_HOST / SPLASH_PORT / SPLASH_API_KEY override the bind, port and key.
