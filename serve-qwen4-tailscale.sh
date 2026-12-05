@@ -12,8 +12,9 @@
 # The engram (per_layer_token_embd, Q8_0) is shard 2 of the model; --ple-memory
 # 1G gives it a 1023 MiB row cache (auto takes 336 MiB), decode-neutral.
 #
-# Measured on this M1 Max (1.7.6-m1, authors' sampling, 256K, bf16 KV):
-# 63.0 tok/s median (60.5-65.7), prefill 743.8 tok/s at 9.4K.
+# Measured on this M1 Max (release 1.7.6-m1, authors' sampling, 256K, bf16 KV):
+# 61.8 tok/s median; prefill 743.8 tok/s at 9.4K. (The m1-loop source build
+# with #125 measures 63.0; see serve-qwen4-loop.sh.)
 #
 # Network: binds the Tailscale address (100.115.210.110) alone, so the server
 # is not reachable from the LAN or the USB tether. Tailscale must be up first:
