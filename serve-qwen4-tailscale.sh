@@ -1,9 +1,9 @@
 #!/bin/bash
 # Qwen4-35B-A3B on Splash 1.7.6-m1 (source build ~/src/splash, branch m1-loop),
-# with Jason Titus's loop adapter ON by default, exposed on the Tailscale tailnet.
+# with Jason Titus's loop adapter OFF by default, exposed on the Tailscale tailnet.
 #
 # Loop: incoai/splash#979, mlx/default_t3 (24.5 MB, layers 12-27 three times a
-# token). Set SPLASH_LOOP=0 to serve the base model instead.
+# token). Set SPLASH_LOOP=1 to serve the looped model instead.
 # Also includes paperniuk/splash#125 (Q4_K/IQ4_XS/Q6_K MoE column tile).
 #
 # Sampling defaults are the authors' thinking mode with min_p raised to 0.05.
@@ -11,8 +11,8 @@
 # (shard 2, Q8_0) gets a 1023 MiB row cache.
 #
 # Measured on this M1 Max (authors' sampling, 256K, bf16 KV):
-#   loop T=3  36.6 tok/s  (0.58x of no-loop, matching #979)
-#   no loop   63.0 tok/s  (SPLASH_LOOP=0)
+#   no loop   63.0 tok/s  (default)
+#   loop T=3  36.6 tok/s  (0.58x of no-loop, matching #979; SPLASH_LOOP=1)
 #
 # Network: binds the Tailscale address alone; tailscale must be up first.
 #   sudo tailscale up
@@ -28,7 +28,7 @@ LOOP=/Users/pc/models/Qwen4-35B-A3B-loop-t3
 TS_IP=${SPLASH_TS_IP:-100.115.210.110}
 TS_HOST=${SPLASH_TS_HOST:-PCs-MacBook-Pro}
 LOOP_FLAGS=()
-[ "${SPLASH_LOOP:-1}" = "0" ] || LOOP_FLAGS=(--loop-adapter "$LOOP")
+if [ "${SPLASH_LOOP:-0}" = "1" ]; then LOOP_FLAGS=(--loop-adapter "$LOOP"); fi
 cd "$ROOT"
 exec "$PY" -u install/launcher.py serve \
   --model unsloth/Qwen4-35B-A3B-GGUF --model-dir "$MODEL" --draft-model "$DRAFT" \
