@@ -68,7 +68,8 @@ constexpr size_t presencePenalty = topK + 4;
 constexpr size_t frequencyPenalty = presencePenalty + 4;
 constexpr size_t repetitionPenalty = frequencyPenalty + 4;
 constexpr size_t minP = repetitionPenalty + 4;
-constexpr size_t seed = minP + 4;
+constexpr size_t answerTemperature = minP + 4;
+constexpr size_t seed = answerTemperature + 4;
 constexpr size_t scoreCount = seed + 8;
 constexpr size_t generationPrompt = scoreCount + 4;
 constexpr size_t flags = generationPrompt + 4;
@@ -176,6 +177,7 @@ RequestFrame exampleRequest() {
   request.logicalMaxOutputTokens = 32'768;
   request.promptTokens = {0, 1, 42, 0x80000000U, 0xffffffffU};
   request.sampling = {0.8f, 0.95f, 32, 1.5f, -0.25f, 1.1f, 0.05f};
+  request.sampling.answerTemperature = 0.6f;
   request.sampling.seed = 0xfedcba9876543210ULL;
   request.constraint = ConstraintMode::TokenMask;
   request.generationPromptTokens = 2;

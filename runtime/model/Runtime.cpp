@@ -381,6 +381,10 @@ struct Runtime::Impl {
       uint32_t endSelected = 0;
     };
     std::optional<Thinking> thinking;
+    // Once a thinking request's thinking ended (its close selected,
+    // naturally or forced by its budget), its answer samples at
+    // sampling.answerTemperature while that is set.
+    bool thinkingClosed = false;
     // A constrained request's final prompt row, held from its prompt's end
     // until its first token is selected under its first mask, suspensions
     // included. Composite cache state never stores it; every cache hit
@@ -1570,7 +1574,13 @@ struct Runtime::Impl {
           std::span(budget.end).subspan(entry.thinking->endSelected),
           budget.alsoEnds, thinkingEndWaits(entry)};
     }
-    return {entry.sampling.topK, entry.sampling.temperature,
+    // A thinking request's answer samples at its answer temperature once
+    // its thinking ended and the request sets one (-1 keeps none).
+    const float temperature =
+        entry.thinkingClosed && entry.sampling.answerTemperature >= 0.0F
+            ? entry.sampling.answerTemperature
+            : entry.sampling.temperature;
+    return {entry.sampling.topK, temperature,
             entry.sampling.topP, entry.constraint == ConstraintMode::TokenMask,
             (entry.flags & RequestIgnoreEndOfSequence) != 0,
             samplingPenalties(entry), entry.sampling.minP, cutoff};
@@ -1655,8 +1665,10 @@ struct Runtime::Impl {
       if (!entry.thinking)
         break;
       ThinkingBudget &budget = entry.thinking->budget;
-      if (token == budget.end.back() || token == budget.alsoEnds)
+      if (token == budget.end.back() || token == budget.alsoEnds) {
         entry.thinking.reset();
+        entry.thinkingClosed = true;
+      }
       else if (budget.tokens)
         --budget.tokens;
       else if (token == budget.end[entry.thinking->endSelected])

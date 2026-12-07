@@ -20,8 +20,8 @@ _PRIORITIES = {priority.name.lower(): priority for priority in wire.RequestPrior
 # and how it is scheduled and shares cache. A dialect hands Chat each one a
 # request sends, whether its own API defines it or not, so that Chat's
 # validation refuses a bad value with the same 400 on every route and no
-# route drops one: Anthropic defines 3 of the 7 sampling fields, and Messages
-# dropped the other 4, penalties some clients can set nowhere else.
+# route drops one: Anthropic defines 3 of the 8 sampling fields, and Messages
+# dropped the other 5, penalties some clients can set nowhere else.
 CHAT_GENERATION_FIELDS = (
     *wire.SAMPLING_FIELDS,
     "logit_bias",
@@ -59,6 +59,11 @@ SAMPLING_NUMBERS = {
         "a positive number",
     ),
     "min_p": (0.0, lambda value: 0 <= value <= 1, "a number in [0, 1]"),
+    "answer_temperature": (
+        -1.0,
+        lambda value: value == -1 or 0 <= value <= 2,
+        "-1 or a number in [0, 2]",
+    ),
 }
 # With top_k, whose default 0 keeps every token, the table covers every
 # sampling option the frame carries.

@@ -95,6 +95,7 @@ FrameType write(Writer &out, const RequestFrame &request) {
   out.f32(request.sampling.frequencyPenalty);
   out.f32(request.sampling.repetitionPenalty);
   out.f32(request.sampling.minP);
+  out.f32(request.sampling.answerTemperature);
   out.u64(request.sampling.seed);
   out.u32(static_cast<uint32_t>(request.scoreTokens.size()));
   out.u32(request.generationPromptTokens);

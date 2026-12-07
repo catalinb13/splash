@@ -16,7 +16,7 @@ from dataclasses import dataclass, fields
 from enum import IntEnum, IntFlag
 from typing import TypeAlias
 
-PROTOCOL_VERSION = 17
+PROTOCOL_VERSION = 18
 # A frame is its header, the magic, the protocol version, the frame type and
 # the payload length, then the payload.
 FRAME_HEADER_BYTES = 16
@@ -52,7 +52,7 @@ _MAGIC = b"SPLH"
 _HEADER = struct.Struct("<4sHHQ")
 # Replay can update the integer deadlines without decoding sampling floats.
 _REQUEST_HEAD = struct.Struct("<QBBQQ")
-_REQUEST = struct.Struct(_REQUEST_HEAD.format + "IIIffIffffQIIIQQIIII")
+_REQUEST = struct.Struct(_REQUEST_HEAD.format + "IIIffIfffffQIIIQQIIII")
 _IMAGE_SPAN = struct.Struct("<IIIIIIQQ")
 # Cancel and Stop: one request id.
 _REQUEST_END = struct.Struct("<Q")
@@ -84,7 +84,7 @@ assert (
     and sys.byteorder == "little"
 )
 assert _HEADER.size == FRAME_HEADER_BYTES
-assert _REQUEST.size == 118
+assert _REQUEST.size == 122
 assert _IMAGE_SPAN.size == 40
 assert _READY.size == 21
 assert _START.size == 27
@@ -237,6 +237,11 @@ class SamplingParameters:
     frequency_penalty: float = 0.0
     repetition_penalty: float = 1.0
     min_p: float = 0.0
+    # The temperature of a thinking request's answer: once its thinking
+    # ends, the engine samples the answer at this temperature instead of
+    # temperature. -1, the default, keeps one temperature for the whole
+    # request; 0 selects greedily.
+    answer_temperature: float = -1.0
 
 
 # The sampling options a request names, in the frame's order.
@@ -698,6 +703,7 @@ def _sampling_values(sampling: SamplingParameters) -> tuple:
         _float32(sampling.frequency_penalty, "frequency_penalty"),
         _float32(sampling.repetition_penalty, "repetition_penalty"),
         _float32(sampling.min_p, "min_p"),
+        _float32(sampling.answer_temperature, "answer_temperature"),
     )
 
 
@@ -913,15 +919,21 @@ def _validated_request(
         _fail_request(IssueCode.INVALID_COUNT, str(error), request_id)
     try:
         sampling = _sampling_values(request.sampling)
-        temperature, top_p, _, presence, frequency, repetition, min_p = sampling
+        temperature, top_p, _, presence, frequency, repetition, min_p, answer_temperature = sampling
         if (
             not (temperature == 0.0 or _FLOAT32_MIN <= temperature < math.inf)
             or not math.isfinite(top_p)
             or not 0.0 < top_p <= 1.0
             or not 0.0 <= min_p <= 1.0
+            or not (
+                answer_temperature == -1.0
+                or answer_temperature == 0.0
+                or _FLOAT32_MIN <= answer_temperature < math.inf
+            )
         ):
             raise ValueError(
-                "sampling requires temperature 0 or at least FLT_MIN, top_p in "
+                "sampling requires temperature 0 or at least FLT_MIN, "
+                "answer_temperature -1 or 0 or at least FLT_MIN, top_p in "
                 "(0,1] and min_p in [0,1]"
             )
         if (

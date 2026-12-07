@@ -68,6 +68,7 @@ class SamplingTests(HarnessTestCase):
             ({"repetition_penalty": 1e-40, "frequency_penalty": 0.25}, {}),
             ({"temperature": 0.7, "min_p": 0.25}, {}),
             ({"min_p": 1}, {}),
+            ({"answer_temperature": 0.6}, {}),
         )
         for fields, neutral in accepted:
             with self.subTest(fields=fields):
@@ -108,6 +109,18 @@ class SamplingTests(HarnessTestCase):
             ({"min_p": -0.1}, "min_p must be a number in [0, 1]"),
             ({"min_p": "0.1"}, "min_p must be a number in [0, 1]"),
             ({"min_p": True}, "min_p must be a number in [0, 1]"),
+            (
+                {"answer_temperature": 2.5},
+                "answer_temperature must be -1 or a number in [0, 2]",
+            ),
+            (
+                {"answer_temperature": -2},
+                "answer_temperature must be -1 or a number in [0, 2]",
+            ),
+            (
+                {"answer_temperature": -0.5},
+                "answer_temperature must be -1 or a number in [0, 2]",
+            ),
             ({"presence_penalty": 2.5}, "presence_penalty must be a number in [-2, 2]"),
             (
                 {"presence_penalty": False},
@@ -138,6 +151,25 @@ class SamplingTests(HarnessTestCase):
                 self.assertEqual(status, 400, payload)
                 self.assertIn(message, json.loads(payload)["error"]["message"])
                 self.assertEqual(runtime.requests, [])
+
+    def test_answer_temperature_defaults_off_and_clamps_subnormal(self):
+        """A request that sets no answer_temperature carries -1, the engine's
+        one-temperature sentinel; a subnormal positive one samples at 0.01,
+        as temperature's does."""
+        runtime = FakeRuntime()
+        harness = self.harness(runtime)
+        runtime.requests.clear()
+        status, _, payload = harness.request(
+            "POST", "/v1/chat/completions", chat_body()
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(runtime.requests[0].frame.sampling.answer_temperature, -1.0)
+        runtime.requests.clear()
+        status, _, payload = harness.request(
+            "POST", "/v1/chat/completions", chat_body(answer_temperature=1e-40)
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(runtime.requests[0].frame.sampling.answer_temperature, 0.01)
 
     def test_top_k_takes_any_positive_integer_and_0_or_minus_1_disables_it(self):
         runtime = FakeRuntime()
@@ -207,6 +239,7 @@ class SamplingTests(HarnessTestCase):
             "frequency_penalty": 0.5,
             "repetition_penalty": 1.05,
             "min_p": 0.25,
+            "answer_temperature": 0.6,
         }
         self.assertEqual(tuple(sampling), native_wire.SAMPLING_FIELDS)
         fields = sampling | {
@@ -234,6 +267,10 @@ class SamplingTests(HarnessTestCase):
             "frequency_penalty": (-3, "frequency_penalty must be a number in [-2, 2]"),
             "repetition_penalty": (0, "repetition_penalty must be a positive number"),
             "min_p": (2, "min_p must be a number in [0, 1]"),
+            "answer_temperature": (
+                2.5,
+                "answer_temperature must be -1 or a number in [0, 2]",
+            ),
         }
         self.assertEqual(set(refused), set(fields))
         for api, (path, body) in GENERATION_APIS.items():

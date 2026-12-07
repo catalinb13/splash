@@ -18,7 +18,7 @@
 // pins the bytes both sides agree on.
 namespace splash::protocol {
 
-inline constexpr uint16_t kProtocolVersion = 17;
+inline constexpr uint16_t kProtocolVersion = 18;
 // A frame is its header, the magic "SPLH", the u16 protocol version, the
 // u16 FrameType and the u64 payload length, then the payload.
 inline constexpr size_t kFrameHeaderBytes = 16;
@@ -131,20 +131,21 @@ validateLimits(const ProtocolLimits &limits);
 //   30 u32 prompt token count
 //   34 u32 image span count
 //   38 sampling: f32 temperature, f32 topP, u32 topK, f32 presencePenalty,
-//      f32 frequencyPenalty, f32 repetitionPenalty, f32 minP, u64 seed
-//   74 u32 score token count
-//   78 u32 generationPromptTokens
-//   82 u32 flags
-//   86 u64 cacheSalt.lo, u64 cacheSalt.hi
-//  102 u32 thinkingBudget.tokens, kNoThinkingBudget for none
-//  106 u32 thinking end token count, u32 thinkingBudget.alsoEnds, zero
+//      f32 frequencyPenalty, f32 repetitionPenalty, f32 minP,
+//      f32 answerTemperature (-1 for none), u64 seed
+//   78 u32 score token count
+//   82 u32 generationPromptTokens
+//   86 u32 flags
+//   90 u64 cacheSalt.lo, u64 cacheSalt.hi
+//  106 u32 thinkingBudget.tokens, kNoThinkingBudget for none
+//  110 u32 thinking end token count, u32 thinkingBudget.alsoEnds, zero
 //      without a budget
-//  114 u32 headTokens
+//  118 u32 headTokens
 // then the prompt tokens, the 40-byte image spans (u32 offset, tokens, grid
 // height and width in patches, content height and width in pixels, u64 digest
 // low and high halves), the image pixels, the score tokens and the thinking
 // end tokens.
-inline constexpr uint64_t kRequestFixedBytes = 118;
+inline constexpr uint64_t kRequestFixedBytes = 122;
 inline constexpr uint32_t kNoThinkingBudget = 0xFFFFFFFFU;
 // A thinking budget's end holds 1 to this many tokens.
 inline constexpr uint32_t kMaximumThinkingEndTokens = 64;

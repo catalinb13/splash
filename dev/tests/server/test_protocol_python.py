@@ -30,6 +30,7 @@ REQUEST_FIELDS = (
     "frequency_penalty",
     "repetition_penalty",
     "min_p",
+    "answer_temperature",
     "seed",
     "score_count",
     "generation_prompt_tokens",
@@ -66,7 +67,7 @@ def example_request():
         logical_max_output_tokens=32_768,
         prompt_tokens=(0, 1, 42, 0x80000000, 0xFFFFFFFF),
         sampling=p.SamplingParameters(
-            f32(0.8), f32(0.95), 32, 1.5, -0.25, f32(1.1), f32(0.05)
+            f32(0.8), f32(0.95), 32, 1.5, -0.25, f32(1.1), f32(0.05), f32(0.6)
         ),
         seed=0xFEDCBA9876543210,
         constraint=p.ConstraintMode.TOKEN_MASK,

@@ -1062,6 +1062,8 @@ class Frontend:
             numbers[name] = float(value)
         if 0 < numbers["temperature"] < MIN_SAMPLING_TEMPERATURE:
             numbers["temperature"] = MIN_SAMPLING_TEMPERATURE
+        if 0 < numbers["answer_temperature"] < MIN_SAMPLING_TEMPERATURE:
+            numbers["answer_temperature"] = MIN_SAMPLING_TEMPERATURE
         # A top_k of 0 or -1 keeps every token, which the frame says with 0. A
         # top_k past the vocabulary keeps every token too, so one past the
         # frame's u32 is sent as its largest value.

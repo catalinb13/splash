@@ -2,15 +2,35 @@
 # Qwen4-35B-A3B on Splash 1.7.6-m1 (source build ~/src/splash, branch m1-loop),
 # with Jason Titus's loop adapter OFF by default, exposed on the Tailscale tailnet.
 #
-# Loop: incoai/splash#979, mlx/default_t3 (24.5 MB, layers 12-27 three times a
-# token). Set SPLASH_LOOP=1 to serve the looped model instead.
-# Also includes paperniuk/splash#125 (Q4_K/IQ4_XS/Q6_K MoE column tile).
+# Loop: incoai/splash#979, Looped-Qwen4-35B-A3B v2.2 mlx/default_t3 (24.5 MB,
+# layers 12-27 three times a token; zero-LoRA bridges whose gates open to
+# 24.7%, vs 1.9% under the retracted v1 layer-LoRA recipe). SPLASH_LOOP=1
+# serves the looped model. The pre-v2.2 export is kept in
+# Qwen4-35B-A3B-loop-t3-pre-v22. Also includes paperniuk/splash#125
+# (Q4_K/IQ4_XS/Q6_K MoE column tile).
 #
-# Sampling defaults are the authors' thinking mode with min_p raised to 0.05.
-# Context 262,144; KV bf16; prefixes persist across restarts; the engram
-# (shard 2, Q8_0) gets a 1023 MiB row cache.
+# v2.2 controlled re-test (2026-12-07): the loop ties stock on general
+# accuracy but cuts thinking tokens ~46-49% on structured planning and bug
+# repair (~9% faster wall-clock, ~half the KV cache); on open-ended
+# Olympiad math and competition coding it averages the same length at
+# ~1.8x slower. The default stays off for this box's mixed workload.
 #
-# Measured on this M1 Max (authors' sampling, 256K, bf16 KV):
+# Sampling defaults: temperature 0.9 (authors' thinking mode), top_p 0.95,
+# top_k 20, min_p 0.05; thinking capped at 8k tokens per request.
+# Phase temperature (protocol v18, 2026-12-07): answer_temperature 0.6 — a
+# thinking request samples its thinking at temperature 0.9 and, once its
+# thinking ends (its close selected, or forced by the budget), its answer at
+# 0.6. The "think hot, answer cool" recipe of the Qwen4-35B-A3B phase-
+# temperature sweep (its peak T_think 0.93 / T_ans 0.6; 0.90 and 0.93 sat
+# within noise of each other at N=198, the answer-side cooling is the
+# measured gain). To try the exact peak: --sampling-default temperature=0.93
+#
+# Context 262,144; KV int8; recurrent state fp32; activations bf16; 48G
+# memory budget; PLE (engram, shard 2, Q8_0) row cache auto; prefill bounded
+# per GPU command buffer; prefixes persist across restarts.
+#
+# Measured on this M1 Max (authors' sampling, 256K, bf16 KV; v2.2 keeps the
+# same 3-pass compute, so the rates carry over):
 #   no loop   63.0 tok/s  (default)
 #   loop T=3  36.6 tok/s  (0.58x of no-loop, matching #979; SPLASH_LOOP=1)
 #
@@ -37,12 +57,14 @@ exec "$PY" -u install/launcher.py serve \
   --host "${SPLASH_HOST:-$TS_IP}" --port "${SPLASH_PORT:-8080}" \
   --allowed-host "$TS_IP" --allowed-host "$TS_HOST" \
   ${SPLASH_API_KEY:+--api-key "$SPLASH_API_KEY"} \
-  --max-memory 56G --max-context 262144 \
-  --kv-format bf16 --activations bf16 \
+  --max-memory 48G --max-context 262144 \
+  --kv-format int8 --state-format fp32 --activations bf16 \
   --persistent-cache --cache-dir /Users/pc/.splash/cache/qwen4 --max-cache-disk 20G \
-  --idle-release off --ple-memory 1G \
-  --sampling-default temperature=1.0 --sampling-default top_p=0.95 \
+  --idle-release off --ple-memory auto \
+  --prefill-mode bounded --prefill-bound-scope buffer \
+  --sampling-default temperature=0.9 --sampling-default top_p=0.95 \
   --sampling-default top_k=20 --sampling-default min_p=0.05 \
+  --sampling-default answer_temperature=0.6 \
   --sampling-default presence_penalty=0.0 --sampling-default repetition_penalty=1.0 \
-  --thinking-token-budget 262144 \
+  --thinking-token-budget 8192 \
   "$@"

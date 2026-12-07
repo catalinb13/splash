@@ -83,6 +83,12 @@ struct SamplingParameters final {
   // Sampling drops the tokens less likely than minP times the most likely
   // one, before top-k and top-p; 0 drops none.
   float minP = 0.0F;
+  // The temperature of a thinking request's answer: once its thinking ends
+  // (its close selected, naturally or forced by its budget), the engine
+  // samples the answer at this temperature instead of `temperature`. -1,
+  // the default, keeps one temperature for the whole request; 0 selects
+  // greedily, as `temperature` does.
+  float answerTemperature = -1.0F;
   uint64_t seed = 0;
 
   bool operator==(const SamplingParameters &) const = default;
@@ -96,9 +102,15 @@ struct SamplingParameters final {
         temperature == 0.0F ||
         (std::isfinite(temperature) &&
          temperature >= std::numeric_limits<float>::min());
-    if (!temperatureValid || !(topP > 0.0F && topP <= 1.0F) ||
-        !(minP >= 0.0F) || minP > 1.0F) {
-      return "sampling requires temperature 0 or at least FLT_MIN, top_p in "
+    const bool answerTemperatureValid =
+        answerTemperature == -1.0F ||
+        (answerTemperature == 0.0F ||
+         (std::isfinite(answerTemperature) &&
+          answerTemperature >= std::numeric_limits<float>::min()));
+    if (!temperatureValid || !answerTemperatureValid ||
+        !(topP > 0.0F && topP <= 1.0F) || !(minP >= 0.0F) || minP > 1.0F) {
+      return "sampling requires temperature 0 or at least FLT_MIN, "
+             "answer_temperature -1 or 0 or at least FLT_MIN, top_p in "
              "(0,1] and min_p in [0,1]";
     }
     if (!(std::fabs(presencePenalty) <= 2.0F) ||
