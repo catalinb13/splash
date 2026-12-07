@@ -160,6 +160,9 @@ struct RuntimeContext final {
   // Whether its context may reach sharded selection, as its start's plan
   // holds it (QwenTargetGeometry::shardedSelection).
   bool shardedSelection = true;
+  // --suffix-draft: the bytes of the suffix cache every lane's host chain
+  // may copy from (SuffixCache); 0, the default, keeps none.
+  uint64_t suffixDraftBytes = 0;
 };
 
 // What the step costs a start's decode warmups measure follow
