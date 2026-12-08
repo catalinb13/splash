@@ -240,6 +240,23 @@ def parse_kv_cold_quality(value):
         raise argparse.ArgumentTypeError("must be a number in [0.05, 1.0]")
     return quality
 
+# A loop adapter's files, as Looped-Qwen4-35B-A3B ships each of its adapters
+# in a folder of its own (mlx/default_t2, mlx/default_t3).
+LOOP_ADAPTER_FILES = ("loop_adapter_mlx.json", "loop_adapter_mlx.safetensors")
+
+
+@dataclass(frozen=True)
+class HubLoopAdapter:
+    """A loop adapter's folder in a Hub repository, OWNER/REPO:FOLDER, which
+    the launcher downloads into the Hub cache and starts the server with as
+    a local folder (launcher._loop_adapter_folder)."""
+
+    repo: str
+    folder: str
+
+    def __str__(self):
+        return f"{self.repo}:{self.folder}"
+
 
 def parse_loop_adapter(value):
     path = Path(value).expanduser().absolute()
@@ -247,9 +264,19 @@ def parse_loop_adapter(value):
         (path / "loop_adapter_mlx.json").is_file() or path.is_file()
     ):
         return path
+    repo, colon, folder = value.partition(":")
+    folder = folder.strip("/")
+    if (
+        colon
+        and re.fullmatch(r"[A-Za-z0-9][\w.-]*/[\w.-]+", repo)
+        and folder
+        and ".." not in folder.split("/")
+    ):
+        return HubLoopAdapter(repo, folder)
     raise argparse.ArgumentTypeError(
-        "must name a folder holding loop_adapter_mlx.json, or a "
-        "Looped-Qwen3.8 adapter's safetensors file"
+        "must name a folder holding loop_adapter_mlx.json, a Looped-Qwen3.8 "
+        "adapter's safetensors file, or one of a Hub repository as "
+        "OWNER/REPO:FOLDER"
     )
 
 
@@ -981,6 +1008,20 @@ SERVE_OPTIONS = (
         needs="prompt_switches_reasoning",
     ),
     ServeOption(
+        "--strict-thinking",
+        "api",
+        dict(
+            action="store_true",
+            default=False,
+            help="while a request's thinking is open, never end its output on "
+            "a stop token: some reasoning models end a turn inside their "
+            "thinking, which leaves an answer of reasoning alone (default: "
+            "SPLASH_STRICT_THINKING, else off)",
+        ),
+        environment="SPLASH_STRICT_THINKING",
+        needs="prompt_switches_reasoning",
+    ),
+    ServeOption(
         "--thinking-end-text",
         "api",
         dict(
@@ -1212,7 +1253,7 @@ SERVE_OPTIONS = (
             "less time to the first token) and Q8_0 ones, rotated PQ2_0 decode "
             "and attention over the INT8 KV cache; bf16 keeps every activation "
             "bf16, for evaluations and bf16 parity (default: the model's: bf16 "
-            "for Inkling-2, whose prompts gain little from auto, and auto for "
+            "for Inkling-2 and Qwen4-35B-A3B, and auto for "
             "every other model)",
         ),
         engine=EngineArgument("--activations"),
@@ -1225,13 +1266,16 @@ SERVE_OPTIONS = (
             default=None,
             metavar="DIRECTORY",
             help="a looped Qwen4-35B-A3B adapter's folder (loop_adapter_mlx.json "
-            "and .safetensors, as Looped-Qwen4-35B-A3B ships them), whose loop "
+            "and .safetensors, as Looped-Qwen4-35B-A3B ships them), local or of "
+            "a Hub repository as OWNER/REPO:FOLDER (such as "
+            "sliderforthewin/Looped-Qwen4-35B-A3B:mlx/default_t2), whose loop "
             "it names: its middle layers two or three times a token, with the "
             "KV and state of each pass; or a Looped-Qwen3.8-27B or "
             "-Flash-Next adapter's ckpt_final.safetensors, which runs the "
             "passes --loop-passes names over it (default: none)",
         ),
         engine=EngineArgument("--loop-adapter"),
+        needs="loops",
     ),
     ServeOption(
         "--loop-passes",

@@ -418,8 +418,14 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # (--kv-cold-codec q4 / hevc10) and their persistent CacheDirectory adoption
 # (BasicCompressedKvTier, CompressedKvStore, RuntimeResources). 35,874 adds 99
 # for the looped Qwen3.8 adapters' --loop-adapter and its --loop-passes and
-# --loop-cd-omega (NativeArguments; incoai/splash#921, merged here).
-ENGINE_LINE_BUDGET = 35_874
+# --loop-cd-omega (NativeArguments; incoai/splash#921, merged here). 35,984
+# adds 110 for the upstream/main merge (fff7d4e0): the strict-thinking
+# request check, admission ordering, spilling plans' concurrent requests, the
+# Neural Engine's refusals counted in a row, the state's tail held through its
+# publication (RequestStrictThinking, Engine::admitQueued,
+# EngineMemoryPlan::noteConcurrentRequests, engine::finishAneFfn,
+# Cache::TailHold), and the AneFfnStartup calibration record's live refusals.
+ENGINE_LINE_BUDGET = 35_984
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(
