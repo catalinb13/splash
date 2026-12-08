@@ -208,9 +208,15 @@ $(HOST_STEP_LIB): $(HOST_STEP_SOURCE) | $(BUILD)
 
 ENGINE_BUILD := $(BUILD)/engine
 ENGINE_LIBRARY := $(ENGINE_BUILD)/libsplash.a
+# mimalloc replaces the system allocator. Its static archive exports the whole
+# malloc family plus the C++ operator new/delete overrides, so the engine's
+# C++ allocations (std::vector/std::string/new - its only allocation path) are
+# intercepted at static link. Empty when the archive is absent, which leaves
+# the system allocator in place.
+MIMALLOC_ARCHIVE := $(wildcard /opt/homebrew/opt/mimalloc/lib/libmimalloc.a)
 ENGINE_LINKFLAGS := -framework Foundation -framework Metal -framework IOKit \
 	-framework IOSurface -framework VideoToolbox -framework CoreMedia \
-	-framework CoreVideo -lcompression
+	-framework CoreVideo -lcompression $(MIMALLOC_ARCHIVE)
 ENGINE_DEPFLAGS := -MMD -MP
 # Configuration belongs to each successful output, not to a shared timestamp:
 # macOS make can treat a new stamp and an old binary in the same second as equal.

@@ -27,7 +27,11 @@
 #
 # Context 262,144; KV int8; recurrent state fp32; activations bf16; 48G
 # memory budget; PLE (engram, shard 2, Q8_0) row cache auto; prefill bounded
-# per GPU command buffer; prefixes persist across restarts.
+# per GPU command buffer; prefixes persist across restarts. Cold SSD KV pages
+# compress with VideoToolbox 10-bit HEVC (incoai/splash#1064): ~2x more
+# conversation history fits the 20G quota at near-raw restore latency; live
+# RAM KV stays int8. The codec does not change the cache namespace, so the
+# existing raw cache is still adopted; only new cold persists compress.
 #
 # Measured on this M1 Max (authors' sampling, 256K, bf16 KV; v2.2 keeps the
 # same 3-pass compute, so the rates carry over):
@@ -60,6 +64,7 @@ exec "$PY" -u install/launcher.py serve \
   --max-memory 48G --max-context 262144 \
   --kv-format int8 --state-format fp32 --activations bf16 \
   --persistent-cache --cache-dir /Users/pc/.splash/cache/qwen4 --max-cache-disk 20G \
+  --kv-cold-codec hevc10 --kv-cold-quality 0.6 \
   --idle-release off --ple-memory auto \
   --prefill-mode bounded --prefill-bound-scope buffer \
   --sampling-default temperature=0.9 --sampling-default top_p=0.95 \
