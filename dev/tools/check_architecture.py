@@ -462,8 +462,11 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # and their persistent CacheDirectory adoption (BasicCompressedKvTier,
 # CompressedKvStore, RuntimeResources). 36,273 adds 99 for the looped Qwen3.8
 # adapters' --loop-adapter and its --loop-passes and --loop-cd-omega
-# (NativeArguments; incoai/splash#921, merged here).
-ENGINE_LINE_BUDGET = 36_273
+# (NativeArguments; incoai/splash#921, merged here). 36,332 adds 59 for
+# --suffix-draft's byte cap and its engine plumbing, carried from the native
+# arguments to the model's options (RuntimeResources::suffixDraftBytes_,
+# incoai/splash#1061).
+ENGINE_LINE_BUDGET = 36_332
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(
