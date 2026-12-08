@@ -243,11 +243,14 @@ def parse_kv_cold_quality(value):
 
 def parse_loop_adapter(value):
     path = Path(value).expanduser().absolute()
-    if not value.strip() or not (path / "loop_adapter_mlx.json").is_file():
-        raise argparse.ArgumentTypeError(
-            "must name a folder holding loop_adapter_mlx.json"
-        )
-    return path
+    if value.strip() and (
+        (path / "loop_adapter_mlx.json").is_file() or path.is_file()
+    ):
+        return path
+    raise argparse.ArgumentTypeError(
+        "must name a folder holding loop_adapter_mlx.json, or a "
+        "Looped-Qwen3.8 adapter's safetensors file"
+    )
 
 
 def parse_chat_template_file(value):
@@ -1221,13 +1224,34 @@ SERVE_OPTIONS = (
             type=parse_loop_adapter,
             default=None,
             metavar="DIRECTORY",
-            help="a looped Qwen4 adapter's folder (loop_adapter_mlx.json and "
-            ".safetensors, as Looped-Qwen4-35B-A3B ships them), which runs "
-            "the loop it names over a Qwen4-35B-A3B target: its middle layers "
-            "two or three times a token, with the KV and state of each pass "
-            "(default: none)",
+            help="a looped Qwen4-35B-A3B adapter's folder (loop_adapter_mlx.json "
+            "and .safetensors, as Looped-Qwen4-35B-A3B ships them), whose loop "
+            "it names: its middle layers two or three times a token, with the "
+            "KV and state of each pass; or a Looped-Qwen3.8-27B or "
+            "-Flash-Next adapter's ckpt_final.safetensors, which runs the "
+            "passes --loop-passes names over it (default: none)",
         ),
         engine=EngineArgument("--loop-adapter"),
+    ),
+    ServeOption(
+        "--loop-passes",
+        "requests",
+        dict(
+            type=int,
+            default=None,
+            help="recurrent core passes T for --loop-adapter (1..8, default: 3)",
+        ),
+        engine=EngineArgument("--loop-passes"),
+    ),
+    ServeOption(
+        "--loop-cd-omega",
+        "requests",
+        dict(
+            type=float,
+            default=None,
+            help="LoopCD-Hidden contrastive exit weight omega for --loop-adapter (default: 0.15)",
+        ),
+        engine=EngineArgument("--loop-cd-omega"),
     ),
     ServeOption(
         "--verify-rows",

@@ -416,8 +416,10 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # the 248 the Apple7/8 port raised over 1.7.5's 35,175 for its kernels' and
 # prefill rules' extra lines. 35,775 adds 315 for the optional cold KV codecs
 # (--kv-cold-codec q4 / hevc10) and their persistent CacheDirectory adoption
-# (BasicCompressedKvTier, CompressedKvStore, RuntimeResources).
-ENGINE_LINE_BUDGET = 35_775
+# (BasicCompressedKvTier, CompressedKvStore, RuntimeResources). 35,874 adds 99
+# for the looped Qwen3.8 adapters' --loop-adapter and its --loop-passes and
+# --loop-cd-omega (NativeArguments; incoai/splash#921, merged here).
+ENGINE_LINE_BUDGET = 35_874
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(
