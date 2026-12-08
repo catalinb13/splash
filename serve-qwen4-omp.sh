@@ -13,6 +13,14 @@
 # own port so both can be compared. The adapter changes the model root, hence
 # the SSD cache namespace: the first start is cold.
 #
+# Reach (SPLASH_BIND):
+#   local   (default) bind 127.0.0.1, and expose that port on the tailnet with
+#           `tailscale serve --bg` when Tailscale is up. No LAN listener.
+#   tailnet bind the Tailscale address alone, as serve-qwen4-tailscale.sh does.
+#   all     bind 0.0.0.0: loopback, tailnet and LAN alike (an API key is
+#           recommended then: SPLASH_API_KEY).
+# SPLASH_HOST overrides the address; SPLASH_PORT the port.
+#
 # The loop adapter (`SPLASH_LOOP=1`) is deliberately not combined: the adapter
 # was trained on the stock 40-layer model, the loop runs layers 12-27 three
 # times a token. Pass SPLASH_LOOP=1 to try the combination anyway.
@@ -27,8 +35,9 @@
 # compress with VideoToolbox 10-bit HEVC (incoai/splash#1064).
 #
 # Usage: ./serve-qwen4-omp.sh [extra splash flags...]
-#   ./serve-qwen4-omp.sh --lora /path/to/other-adapter   # another PEFT adapter
-#   SPLASH_HOST=127.0.0.1 SPLASH_PORT=8081 ./serve-qwen4-omp.sh
+#   SPLASH_BIND=tailnet ./serve-qwen4-omp.sh
+#   SPLASH_BIND=all SPLASH_API_KEY=... ./serve-qwen4-omp.sh
+#   ./serve-qwen4-omp.sh --lora /path/to/other-adapter
 set -e
 ROOT=/Users/pc/src/splash
 PY="/Users/pc/Library/Application Support/Splash-M1/1.7.6-m1/python/bin/python3"
@@ -38,6 +47,42 @@ LOOP=/Users/pc/models/Qwen4-35B-A3B-loop-t3
 LORA=/Users/pc/models/Qwen4-35B-A3B-omp-adapted
 TS_IP=${SPLASH_TS_IP:-100.115.210.110}
 TS_HOST=${SPLASH_TS_HOST:-PCs-MacBook-Pro}
+BIND=${SPLASH_BIND:-local}
+PORT=${SPLASH_PORT:-8081}
+LOCAL_HOST=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
+
+# The tailnet name `tailscale serve` presents (its HTTPS Host) and the address
+# tailnet clients reach directly.
+MAGIC=""
+if tailscale status >/dev/null 2>&1; then
+  MAGIC=$(tailscale status --json 2>/dev/null |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)
+fi
+
+case "$BIND" in
+  tailnet) BIND_ADDR=${SPLASH_HOST:-$TS_IP} ;;
+  all) BIND_ADDR=${SPLASH_HOST:-0.0.0.0} ;;
+  local) BIND_ADDR=${SPLASH_HOST:-127.0.0.1} ;;
+  *) echo "SPLASH_BIND must be local, tailnet or all, not $BIND" >&2; exit 2 ;;
+esac
+
+HOST_FLAGS=(--allowed-host localhost --allowed-host "$TS_IP" --allowed-host "$TS_HOST" --allowed-host "$LOCAL_HOST")
+[ -n "$MAGIC" ] && HOST_FLAGS+=(--allowed-host "$MAGIC")
+
+# A local bind reaches the tailnet through tailscale serve, which keeps the
+# listener off the LAN. Its config outlives this script, so this also fixes one
+# left pointing at another port.
+if [ "$BIND" = local ] && [ -z "${SPLASH_HOST:-}" ]; then
+  if tailscale status >/dev/null 2>&1; then
+    if ! tailscale serve --bg "$PORT" 2>&1; then
+      echo "warning: tailscale serve failed; serving 127.0.0.1:$PORT locally only" >&2
+    fi
+  else
+    echo "note: Tailscale is down; serving 127.0.0.1:$PORT locally only." >&2
+    echo "      For the tailnet too: sudo tailscale up && tailscale serve --bg $PORT" >&2
+  fi
+fi
+
 LOOP_FLAGS=()
 if [ "${SPLASH_LOOP:-0}" = "1" ]; then LOOP_FLAGS=(--loop-adapter "$LOOP"); fi
 cd "$ROOT"
@@ -46,8 +91,8 @@ exec "$PY" -u install/launcher.py serve \
   --lora "$LORA" \
   "${LOOP_FLAGS[@]}" \
   --language-only --no-webui \
-  --host "${SPLASH_HOST:-$TS_IP}" --port "${SPLASH_PORT:-8081}" \
-  --allowed-host "$TS_IP" --allowed-host "$TS_HOST" \
+  --host "$BIND_ADDR" --port "$PORT" \
+  "${HOST_FLAGS[@]}" \
   ${SPLASH_API_KEY:+--api-key "$SPLASH_API_KEY"} \
   --max-memory 48G --max-context 262144 \
   --kv-format int8 --state-format fp32 --activations bf16 \
