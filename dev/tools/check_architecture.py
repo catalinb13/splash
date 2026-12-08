@@ -96,6 +96,7 @@ ENGINE_MODEL_BOUNDARY = frozenset(
         "model/ElasticPool.hpp",
         "model/LatencyHistogram.hpp",
         "model/SlotFile.hpp",
+        "model/CompressedKvStore.hpp",
         "model/SsdReaders.hpp",
         "model/KvCopyRead.hpp",
         "model/StateTransfer.hpp",
@@ -413,8 +414,10 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # a lane's window-part read that has not started when a failed read poisons
 # its block, which fails with it (Cache::pollTierTransfers). 35,460 adds back
 # the 248 the Apple7/8 port raised over 1.7.5's 35,175 for its kernels' and
-# prefill rules' extra lines.
-ENGINE_LINE_BUDGET = 35_460
+# prefill rules' extra lines. 35,775 adds 315 for the optional cold KV codecs
+# (--kv-cold-codec q4 / hevc10) and their persistent CacheDirectory adoption
+# (BasicCompressedKvTier, CompressedKvStore, RuntimeResources).
+ENGINE_LINE_BUDGET = 35_775
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(

@@ -231,6 +231,16 @@ def parse_cache_dir(value):
     return Path(value).expanduser().absolute()
 
 
+def parse_kv_cold_quality(value):
+    try:
+        quality = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a number in [0.05, 1.0]") from None
+    if not math.isfinite(quality) or not 0.05 <= quality <= 1.0:
+        raise argparse.ArgumentTypeError("must be a number in [0.05, 1.0]")
+    return quality
+
+
 def parse_loop_adapter(value):
     path = Path(value).expanduser().absolute()
     if not value.strip() or not (path / "loop_adapter_mlx.json").is_file():
@@ -860,6 +870,30 @@ SERVE_OPTIONS = (
             "--persistent-cache (default: ~/Library/Caches/Splash/prefix-cache)",
         ),
         engine=EngineArgument("--cache-dir"),
+    ),
+    ServeOption(
+        "--kv-cold-codec",
+        "cache",
+        dict(
+            choices=("none", "hevc10"),
+            default="none",
+            help="codec for cold (Persist/Reclaim) SSD KV blocks: none keeps raw "
+            "direct-I/O pages; hevc10 compresses them on Apple's hardware Media "
+            "Engine via VideoToolbox 10-bit HEVC (default: none)",
+        ),
+        engine=EngineArgument("--kv-cold-codec"),
+    ),
+    ServeOption(
+        "--kv-cold-quality",
+        "cache",
+        dict(
+            type=parse_kv_cold_quality,
+            default=0.75,
+            metavar="QUALITY",
+            help="VideoToolbox 10-bit HEVC quality in [0.05, 1.0] for "
+            "--kv-cold-codec hevc10 (default: 0.75)",
+        ),
+        engine=EngineArgument("--kv-cold-quality"),
     ),
     ServeOption(
         "--served-model-name",
