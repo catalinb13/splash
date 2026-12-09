@@ -18,16 +18,19 @@ using namespace mpp::tensor_ops;
 
 // Grid (the projections' output_size / 8 summed, ceil(rows / 32)), 32 kSplits threads; named by the weights' and the
 // output's types.
-#define GGUF_FLOAT_KERNEL(Name, W, T)                                                                          \
+#define GGUF_FLOAT_KERNEL_IMPL(Name, W, T, Fragments)                                                          \
   kernel void Name(device const bfloat *input [[buffer(0)]], device const uchar *weights0 [[buffer(1)]],      \
                    device T *output0 [[buffer(2)]], device const uchar *weights1 [[buffer(3)]],               \
                    device T *output1 [[buffer(4)]], constant GgufFloatParams &p [[buffer(5)]],                \
                    uint2 tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],     \
                    uint lane [[thread_index_in_simdgroup]]) {                                                 \
-    threadgroup float2 parts[gguf_float::kSplits * gguf_float::kFragments * 32];                              \
-    gguf_float::project<W, T>(input, float_projection(p, tg.x, 8, weights0, output0, weights1, output1), p,   \
+    threadgroup float2 parts[gguf_float::kSplits * Fragments * 32];                                           \
+    gguf_float::project<W, T, Fragments>(input, float_projection(p, tg.x, 8, weights0, output0, weights1, output1), p, \
                               tg.y, sg, lane, parts);                                                         \
   }
+#define GGUF_FLOAT_KERNEL(Name, W, T)                                                                          \
+  GGUF_FLOAT_KERNEL_IMPL(Name, W, T, gguf_float::kFragments)                                                   \
+  GGUF_FLOAT_KERNEL_IMPL(Name##_r8, W, T, 1u)
 GGUF_FLOAT_KERNEL(gguf_float_f32_bf16, float, bfloat)
 GGUF_FLOAT_KERNEL(gguf_float_f32_f32, float, float)
 GGUF_FLOAT_KERNEL(gguf_float_bf16_bf16, bfloat, bfloat)
@@ -53,6 +56,7 @@ GGUF_FLOAT_FEW_KERNEL(gguf_float_few_bf16_bf16, bfloat, bfloat)
 GGUF_QUANTIZED_EMBEDDING_FORMATS(GGUF_FLOAT_NATIVE)
 #undef GGUF_FLOAT_NATIVE
 #undef GGUF_FLOAT_KERNEL
+#undef GGUF_FLOAT_KERNEL_IMPL
 
 // The same projections on the neural accelerator (ops::FloatTile::NeuralAccelerator), whose matmul takes bf16 operands:
 // each F32 weight is split into three bf16 parts, its leading 8 significant bits, the next 8 and the last 8, so
