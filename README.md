@@ -138,7 +138,7 @@ tokens when memory permits. To override a setting, pass it to `splash serve`.
 | `--idle-release off` | Keep the model loaded while idle (default timeout: 10m). |
 | `--max-context 100K` | Set the context limit. |
 | `--language-only` | Skip vision and serve text only. |
-| `--kv-format bf16` | Use BF16 KV cache. Default: INT8. |
+| `--kv-format bf16` | Use BF16 KV cache (Qwen4: also `nvfp4`). Default: INT8. |
 | `--state-format bf16` | Use BF16 recurrent states, half the size. Default: FP32. |
 | `--prefill-bound-ms 1000` | Longest prefill GPU command buffer. Prefill ends a buffer at every layer, so 2048-token chunks still fit at most context lengths. Default: 2000 (`SPLASH_PREFILL_BOUND_MS`), so macOS does not abort long-context prefill for stalling the display (`ImpactingInteractivity`); after such an abort the restarted engine halves it, down to 500. `--prefill-mode full` always sends whole 2048-token chunks. `/status` reports it as `scheduler.prefill_bound_ms`. |
 | `--cached-states exact` | Cache recurrent states unquantized. Default: INT8. |
