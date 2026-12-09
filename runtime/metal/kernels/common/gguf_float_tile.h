@@ -82,6 +82,10 @@ template <typename F> struct DecodedRun {
     return r;
   }
   float operator[](uint i) const { return v[i]; }
+  __attribute__((always_inline)) void decode8(thread float (&out)[8]) const {
+#pragma unroll
+    for (uint i = 0; i < 8; ++i) out[i] = v[i];
+  }
 };
 template <typename F> struct RunOf {
   typedef DecodedRun<F> type;
@@ -98,7 +102,9 @@ template <typename F> struct Eight<Native<F>> {
   float operator[](uint i) const { return run[i]; }
   // The fp32 values, decoded once for every product of a step.
   Eight<float> values() const {
-    return {float4(run[0], run[1], run[2], run[3]), float4(run[4], run[5], run[6], run[7])};
+    float out[8];
+    run.decode8(out);
+    return {float4(out[0], out[1], out[2], out[3]), float4(out[4], out[5], out[6], out[7])};
   }
 };
 
