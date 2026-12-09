@@ -96,6 +96,11 @@ fi
 # larger prefill bound / min-rows no better. Garbled tool calls in a long
 # session were long-context degradation (baseline reproduces), not the mixer.
 # SPLASH_ANE_MIXER=0 turns it off.
+# LoRA x multi-lane defect (2026-12-09): batched decode steps corrupt
+# lanes >= 1 when a LoRA adapter is loaded (lora_tile application;
+# reproduces on the pre-port baseline, draft/mixer/KV exonerated).
+# Cap concurrent requests to 1 (single-lane steps are bit-clean);
+# SPLASH_MAX_CONCURRENT overrides at your own risk.
 export SPLASH_ANE_MIXER="${SPLASH_ANE_MIXER:-1}"
 cd "$ROOT"
 exec "$PY" -u install/launcher.py serve \
@@ -106,6 +111,7 @@ exec "$PY" -u install/launcher.py serve \
   "${HOST_FLAGS[@]}" \
   ${SPLASH_API_KEY:+--api-key "$SPLASH_API_KEY"} \
   --max-memory 48G --max-context 262144 \
+  --max-concurrent-requests "${SPLASH_MAX_CONCURRENT:-1}" \
   --kv-format int8 --state-format fp32 --activations bf16 \
   --persistent-cache --cache-dir /Users/pc/.splash/cache/qwen4 --max-cache-disk 20G \
   --kv-cold-codec hevc10 --kv-cold-quality 0.6 \
