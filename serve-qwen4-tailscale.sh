@@ -39,6 +39,10 @@
 # same 3-pass compute, so the rates carry over):
 #   no loop   63.0 tok/s  (default)
 #   loop T=3  36.6 tok/s  (0.58x of no-loop, matching #979; SPLASH_LOOP=1)
+# Perf ports landed 2026-12-09: upstream#938/#1039/#1051/#928/#1048/#1031,
+# paperniuk#144 Apple7 kernels, #1061 suffix-draft (opt-in), paperniuk#142
+# ANE mixer on by default below (cold prefill 657 -> 728 tok/s at 69K).
+# decode-profile ABBA vs pre-port: prefill -3.4%, decode -4.6%.
 #
 # Network: binds the Tailscale address alone; tailscale must be up first.
 #   sudo tailscale up

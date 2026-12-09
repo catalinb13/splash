@@ -34,6 +34,13 @@
 # memory budget; PLE (engram, shard 2, Q8_0) row cache auto; prefill bounded
 # per GPU command buffer; prefixes persist across restarts; cold SSD KV pages
 # compress with VideoToolbox 10-bit HEVC (incoai/splash#1064).
+# Perf ports landed 2026-12-09 (branch lora-on-m1loop): upstream#938/#1039/
+# #1051/#928/#1048/#1031, paperniuk#144 (Apple7 MoE/GDN/sparse kernels, PLE
+# mmap), #1061 suffix-draft (opt-in, off), paperniuk#142 ANE mixer (on by
+# default below; measured cold-prefill 657 -> 728 tok/s at 69K tokens).
+# decode-profile ABBA vs the pre-port build: prefill -3.4%, decode cycle
+# -4.6% (clean pair), acceptance 4.25 vs 4.00 tok/cycle. Kernel-selection
+# changes reset the SSD cache namespace once (first start cold).
 #
 # Usage: ./serve-qwen4-omp.sh [extra splash flags...]
 #   SPLASH_BIND=tailnet ./serve-qwen4-omp.sh
