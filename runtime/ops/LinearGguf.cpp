@@ -1020,8 +1020,8 @@ bool Linear::addColumnFloats(metal::CommandGraph &graph, const LinearBuffers &b,
                  "float projection output");
   }
   const auto [partials, counters] = splitScratch(b, config.splits);
-  const std::vector<const QuantizedSegment *> order = heaviestFirst(segments);
-  std::vector<metal::MetalBuffer> bindings{b.input};
+  const SegmentOrder order = heaviestFirst(segments);
+  metal::BufferList bindings{b.input};
   GgufColumnFloatParams params{
       fusedSegments(GgufColumnFusedParams{w.rows, k, w.matrix.outputSize, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, config.splits},
                     plan, order, bindings),
