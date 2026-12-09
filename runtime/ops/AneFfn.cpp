@@ -161,8 +161,6 @@ uint32_t AneFfn::units(std::span<const SwiGluProjections> layers) {
   return layers.front().gate->outputSize / kChannelUnit;
 }
 
-uint32_t AneFfn::limitedUnits(uint32_t units) noexcept { return std::min(units - 1, kMostAneChannels / kChannelUnit); }
-
 LinearScratchSize AneFfn::prefillScratchSize(const Linear &linear, ProjectionShape gate, uint32_t rows) {
   LinearScratchSize bound;
   if (!linear.calibration().simdgroupMma || gate.rotated || gate.outputSize % kChannelUnit) return bound;
@@ -170,6 +168,8 @@ LinearScratchSize AneFfn::prefillScratchSize(const Linear &linear, ProjectionSha
     bound.include(linear.prefillSplitScratchSize({gpuChannels(gate.outputSize, aneUnits), gate.inputSize}, rows));
   return bound;
 }
+
+uint32_t AneFfn::limitedUnits(uint32_t units) noexcept { return std::min(units - 1, kMostAneChannels / kChannelUnit); }
 
 std::string AneFfn::calibrationKey(std::span<const SwiGluProjections> layers, const Linear &linear) {
   if (const char *reason = unsupported(layers)) throw std::invalid_argument(reason);

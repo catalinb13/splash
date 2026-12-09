@@ -71,6 +71,7 @@ Engine::Engine(EngineConfig config, Cache &cache, model::Model &model,
                   .limits = model.commandLimits(),
                   .isolatedBoundMilliseconds = config_.prefillCommandMilliseconds,
                   .isolatedBuffers = config_.prefillBoundPerBuffer ? model.prefillCommandBuffers() : 1,
+                  .reportPrefillBound = config_.reportPrefillBound,
                   .tailAlignment = model.prefillTailAlignment(),
                   .contendedFloorRows = config_.contendedPrefillRows},
                  model) {

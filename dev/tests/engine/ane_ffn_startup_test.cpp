@@ -990,6 +990,42 @@ void testApple7Calibration() {
   }
 }
 
+// Two steps the Neural Engine refuses give way to one step, whose chunks then gain too little: the start ends with no
+// gain and counts the refusal, so the next start calibrates again and a second such start leaves the GPU alone at
+// Calibration::kRefusals, as a split refused outright does (testARefusedSplitIsNotCalibratedInALoop).
+void testTwoStepsThatGaveWayCountTheirRefusal() {
+  Fake fake;
+  fake.simdgroupMma = true;
+  fake.time = pipelined;
+  fake.mixer = 10.0;
+  fake.prepare = [](AneFfn::Shares shares, bool timed) {
+    if (shares.twoSteps) throw ane::Refused("ANE load failed");
+    AneFfnPrepared prepared;
+    if (timed) {
+      prepared.chunks.gpu = {{{128, 2.0}, {2048, 20.0}}};
+      for (uint32_t rows = 2048; rows >= 128; rows -= 128)
+        prepared.chunks.functions.push_back({std::max(128U, rows - 127), rows, 100.0});
+    }
+    return prepared;
+  };
+  Ran ran = run(fake);
+  require(ran.outcome().kind == Kind::NoGain && !ran.split() && has(ran.log, "two steps gave way") &&
+              has(ran.log, "no chunk of the Neural Engine split beats it by enough") && fake.remembered &&
+              fake.remembered->refusals == 1 && !fake.remembered->aneUnits &&
+              has(ran.log, "; the next start calibrates again)"),
+          "two steps that gave way to no gain kept no refusal: " + ran.log);
+  ran = run(fake);
+  require(ran.outcome().kind == Kind::NoGain && fake.timings == 2 && fake.remembered &&
+              fake.remembered->refusals == Calibration::kRefusals && !fake.remembered->aneUnits &&
+              has(ran.log, kLeft),
+          "the second start that gave way to no gain did not leave the GPU alone: " + ran.log);
+  const uint32_t timings = fake.timings;
+  ran = run(fake);
+  require(ran.outcome().kind == Kind::Unavailable && !ran.finished && fake.timings == timings &&
+              has(ran.log, "refused its split twice in a row"),
+          "a start after two refusals in a row calibrated again: " + ran.log);
+}
+
 // Two steps run only where a command of them queues no more evaluations than the Neural Engine holds in flight
 // (AneFfn::fits): a model of 64 FFN layers takes them beside a mixer of 10 ms, one of 65 does not, and its split,
 // one share in the program of one share, timed to 2048 rows, records none. Without two steps one step may take
@@ -1711,6 +1747,40 @@ void testLimitedUnits() {
           "the units within the limit");
 }
 
+void testApple7CalibrationTriesTheCapAfterGivingWay() {
+  for (const bool refuseCapped : {false, true}) {
+    Fake fake;
+    fake.simdgroupMma = true;
+    fake.unitBytes = 16 * kMiB;
+    // Both fits choose 33 units. The two-step fit cannot give way below the one-step share.
+    fake.time = [] { return Timings{{14.0 / 34, 30.0, 31.0}, {27.0 / 34, 20.0, 8.0}, 40.0, 4.0}; };
+    if (refuseCapped)
+      fake.prepare = [](AneFfn::Shares, bool) -> AneFfnPrepared { throw ane::Refused("ANE load failed at the cap"); };
+    limitCompiler(fake);
+    const Ran ran = run(fake);
+    require(fake.preparations ==
+                std::vector<Preparation>{{33, 33, 128, 769, true}, {33, 0, 128, 0, true}, {32, 0, 128, 0, true}} &&
+                ran.log.find("one step tries alone") < ran.log.find(kLimited) && has(ran.log, kLimited) &&
+                ran.log.find(kLimited) == ran.log.rfind(kLimited),
+            "Apple7/8 did not try the channel cap once after giving way: " + text(fake.preparations) + ran.log);
+    require(refuseCapped ? ran.outcome().kind == Kind::Unavailable && fake.remembered &&
+                              !fake.remembered->aneUnits && fake.remembered->refusals == 1
+                        : ran.outcome().kind == Kind::Split && fake.remembered && fake.remembered->aneUnits == 32 &&
+                              !fake.remembered->twoStepUnits && !fake.remembered->refusals,
+            "Apple7/8 did not record the outcome of the capped split: " + ran.log);
+  }
+
+  Fake fixed;
+  fixed.simdgroupMma = true;
+  fixed.unitBytes = 16 * kMiB;
+  limitCompiler(fixed);
+  const Started started = start(fixed, {.given = AneFfnSetting::Given{0.99}});
+  require(started.start.outcome.kind == Kind::Unavailable &&
+              fixed.preparations == std::vector<Preparation>{{0, 33, 0, 256, false}, {33, 0, 256, 0, false}} &&
+              !fixed.remembered && !has(started.log, kLimited),
+          "Apple7/8 reduced the given share: " + text(fixed.preparations) + started.log);
+}
+
 // The M6's timings choose 33 units for two steps, which its Neural Engine compiles and serves; a Neural Engine that
 // compiles no function of more than 16,384 channels refuses them (#1062). There the calibration prepares the split of
 // 32 units instead, the most within them, logs why, serves and remembers it and counts no refusal, and the start that
@@ -1885,6 +1955,7 @@ int main() {
     testTwoStepsFromFixedRows();
     testApple9Refusal();
     testApple7Calibration();
+    testTwoStepsThatGaveWayCountTheirRefusal();
     testTwoStepsOnlyWhereTheyFit();
     testTwoStepsStandAlone();
     testRefitMovesTheChoice();
@@ -1899,6 +1970,7 @@ int main() {
     testRecalibrate();
     testGivenShare();
     testLimitedUnits();
+    testApple7CalibrationTriesTheCapAfterGivingWay();
     testASplitPastTheLimitTakesTheUnitsWithin();
     testARefitPastTheLimitTakesTheUnitsWithin();
     testAGivenSharePastTheLimitTakesTheUnitsWithin();

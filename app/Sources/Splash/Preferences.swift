@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import Security
 import SystemConfiguration
 
@@ -69,13 +70,14 @@ struct ServeSettings: Equatable {
 
     /// What `splash serve` takes to serve `model`, a Hugging Face ID or the path of model files on
     /// this Mac, with these options.
-    func serveArguments(model: String, localName: String? = Self.localName) -> [String] {
+    func serveArguments(model: String, localName: String? = Self.localName,
+                        options: [LaunchOption] = LaunchOption.all) -> [String] {
         let source = model.hasPrefix("/")
             ? ["--model", Self.localID(model), "--model-dir", model] + (passedProjector.map { ["--mmproj", $0] } ?? [])
                 + (draft.map { ["--draft-model", $0] } ?? [])
             : ["--model", model]
         var arguments = ["serve"] + source + ["--port", String(port), "--offline"]
-        for option in LaunchOption.all where option.flag != "--port" && option.applies(self) {
+        for option in options where option.flag != "--port" && option.applies(self) {
             arguments += option.arguments(values[option.flag])
         }
         // The name the API address gives other devices (`address`), which the server then accepts.
@@ -431,7 +433,18 @@ struct ModelFamily: Decodable, Equatable, Sendable {
 }
 
 extension LaunchOption {
-    static let all: [LaunchOption] = main + memory + cache + network + api + requests
+    static let all: [LaunchOption] = {
+        let gpu = MTLCreateSystemDefaultDevice()
+        return options(apple7Or8: gpu?.supportsFamily(.apple7) == true && gpu?.supportsFamily(.apple9) == false)
+    }()
+
+    static func options(apple7Or8: Bool) -> [LaunchOption] {
+        let portOptions: Set<String> = ["--ane-ffn-share", "--ane-ffn-minimum-rows", "--prefill-mode",
+                                        "--prefill-bound-ms", "--prefill-bound-scope", "--contended-prefill-rows"]
+        return launchOptions.filter { apple7Or8 || !portOptions.contains($0.flag) }
+    }
+
+    private static let launchOptions = main + memory + cache + network + api + requests
 
     private static let main: [LaunchOption] = [
         LaunchOption(
@@ -698,7 +711,7 @@ extension LaunchOption {
             flag: "--ane-ffn-minimum-rows", title: "Neural Engine least rows",
             help: "The least rows of a prefill chunk that splits at the Neural Engine share.",
             section: .requests,
-            kind: .choice(standard: "256 on M1/M2, 512 Otherwise", choices: [], custom: Value(prompt: "512", message: "Rows, a whole number.", parse: whole)),
+            kind: .choice(standard: "256", choices: [], custom: Value(prompt: "512", message: "Rows, a whole number.", parse: whole)),
             requires: [neuralEngine, Requirement("Needs a Neural Engine share.") { $0["--ane-ffn-share"] != nil }]),
         LaunchOption(
             flag: "--prefill-mode", title: "Prefill commands",
@@ -721,7 +734,7 @@ extension LaunchOption {
             flag: "--contended-prefill-rows", title: "Prefill rows while answering",
             help: "The smallest prefill command, in rows, while other requests are answered.",
             section: .requests,
-            kind: .choice(standard: "256 on M1/M2, 512 Otherwise",
+            kind: .choice(standard: "256",
                           choices: [("64", "64"), ("128", "128"), ("256", "256"), ("512", "512"), ("1024", "1024"), ("2048", "2048")],
                           custom: nil)),
         LaunchOption(

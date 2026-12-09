@@ -58,7 +58,7 @@ NativeArguments parseCommand(const std::vector<std::string> &arguments) {
   for (const std::string &argument : arguments)
     argv.push_back(argument.c_str());
   return engine::parseNativeArguments(static_cast<int>(argv.size()),
-                                      argv.data());
+                                      argv.data(), true);
 }
 
 // serve-native with the model directory and the arguments after it.

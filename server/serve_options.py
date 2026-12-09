@@ -10,9 +10,12 @@ import copy
 import math
 import os
 import re
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 
 from . import images, origins, request_fields, unix_socket
@@ -615,6 +618,22 @@ def _spelled(text):
     return lambda _value: text
 
 
+@cache
+def apple7_or_8():
+    """The M1 and M2 SoCs, for options parsed before the Metal engine starts."""
+    if sys.platform != "darwin":
+        return False
+    try:
+        chip = subprocess.check_output(
+            ["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return re.match(r"Apple M[12](?:\s|$)", chip) is not None
+
+
 @dataclass(frozen=True)
 class ServeOption:
     """An option of both commands, how the launcher passes it on, and how
@@ -642,6 +661,10 @@ class ServeOption:
     # the prompt or the model opens the reasoning a budget caps). None:
     # every model.
     needs: str | None = None
+    apple7_or_8_only: bool = False
+
+    def available(self):
+        return not self.apple7_or_8_only or apple7_or_8()
 
     @property
     def dest(self):
@@ -1188,9 +1211,10 @@ SERVE_OPTIONS = (
             help="smallest prefill command, in rows, while other requests "
             "decode; a power of two in "
             f"[{MIN_CONTENDED_PREFILL_ROWS}, {MAX_CONTENDED_PREFILL_ROWS}] "
-            "(default: 256 on Apple GPU family 7/8 (M1/M2), 512 otherwise)",
+            "(default: 256)",
         ),
         engine=EngineArgument("--contended-prefill-rows"),
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--prefill-mode",
@@ -1202,6 +1226,7 @@ SERVE_OPTIONS = (
             "per layer, within a few seconds so macOS does not abort "
             "long-context prefill; full sends whole 2048-token chunks",
         ),
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--prefill-bound-ms",
@@ -1215,6 +1240,7 @@ SERVE_OPTIONS = (
             "each macOS display-stall abort once the bound holds whole commands",
         ),
         environment="SPLASH_PREFILL_BOUND_MS",
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--prefill-bound-scope",
@@ -1229,6 +1255,7 @@ SERVE_OPTIONS = (
             "display-stall abort switches to command",
         ),
         environment="SPLASH_PREFILL_BOUND_SCOPE",
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--disable-ane",
@@ -1266,6 +1293,7 @@ SERVE_OPTIONS = (
             "as --disable-ane does whatever this says)",
         ),
         needs="dense_ffn",
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--ane-ffn-minimum-rows",
@@ -1275,9 +1303,10 @@ SERVE_OPTIONS = (
             default=None,
             metavar="ROWS",
             help="the least rows of a prefill chunk that splits at "
-            "--ane-ffn-share (default: 256 on M1/M2, 512 otherwise)",
+            "--ane-ffn-share (default: 256)",
         ),
         needs="dense_ffn",
+        apple7_or_8_only=True,
     ),
     ServeOption(
         "--activations",
@@ -1397,6 +1426,9 @@ def add_serve_arguments(parser, groups=None):
     if groups is None:
         groups = option_groups(parser)
     for option in SERVE_OPTIONS:
+        if not option.available():
+            parser.set_defaults(**{option.dest: option.options.get("default")})
+            continue
         groups[option.group].add_argument(
             option.flag, **{**option.options, "default": copy.copy(option.default())}
         )
@@ -1443,7 +1475,7 @@ def serve_argv(args):
     argv = []
     for option in SERVE_OPTIONS:
         value = getattr(args, option.dest)
-        if option.secret or value == option.default():
+        if not option.available() or option.secret or value == option.default():
             continue
         if option.options.get("action") == "store_true":
             argv.append(option.flag)

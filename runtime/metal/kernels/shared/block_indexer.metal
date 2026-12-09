@@ -428,6 +428,9 @@ inline void indexer_tile_products_sgf(threadgroup IndexerScoreTileSgf &tile, uin
     sgmatrix::mma_acc<float>(c0, a_pair, float2(b00, b01));
     sgmatrix::mma_acc<float>(c1, a_pair, float2(b10, b11));
   }
+  // `products` aliases `k` (IndexerScoreTile, #992): every simdgroup reads
+  // its keys before any writes its products, as indexer_tile_products
+  // stores its dots only after a barrier.
   threadgroup_barrier(mem_flags::mem_threadgroup);
   threadgroup float *row = tile.products + rq * N + n0 + l.fn;
   row[0] = c0.x;
@@ -845,7 +848,7 @@ inline void indexer_select_row(device const float *s, uint complete, uint words,
 }
 
 // A threadgroup per row of a prompt sequence's batch.
-[[max_total_threads_per_threadgroup(kSelectThreads)]] kernel void block_indexer_select(device const float *scores [[buffer(0)]],
+kernel void block_indexer_select(device const float *scores [[buffer(0)]],
                                  device uint *mask [[buffer(1)]],
                                  constant BlockIndexerSequenceParams &p [[buffer(2)]],
                                  uint row [[threadgroup_position_in_grid]],
@@ -1083,7 +1086,7 @@ kernel void block_indexer_select_gather_tree(device const float *scores [[buffer
 // as a chain's do, the words the tiles that hold it list from, by its slot.
 // The anchor's block holds the slots of the lane's first rows, at positions
 // in it whatever their depths, so its bit is the block's, as below it.
-[[max_total_threads_per_threadgroup(kSelectThreads)]] kernel void block_indexer_select_tree(device const float *scores [[buffer(0)]],
+kernel void block_indexer_select_tree(device const float *scores [[buffer(0)]],
                                       device const SplashTreeRow *tree [[buffer(1)]],
                                       device const SplashLaneRows *lane_rows [[buffer(2)]],
                                       device uint *mask [[buffer(3)]],

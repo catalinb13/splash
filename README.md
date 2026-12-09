@@ -140,11 +140,11 @@ tokens when memory permits. To override a setting, pass it to `splash serve`.
 | `--language-only` | Skip vision and serve text only. |
 | `--kv-format bf16` | Use BF16 KV cache (Qwen4: also `nvfp4`). Default: INT8. |
 | `--state-format bf16` | Use BF16 recurrent states, half the size. Default: FP32. |
-| `--prefill-bound-ms 1000` | Longest prefill GPU command buffer. Prefill ends a buffer at every layer, so 2048-token chunks still fit at most context lengths. Default: 2000 (`SPLASH_PREFILL_BOUND_MS`), so macOS does not abort long-context prefill for stalling the display (`ImpactingInteractivity`); after such an abort the restarted engine halves it, down to 500. `--prefill-mode full` always sends whole 2048-token chunks. `/status` reports it as `scheduler.prefill_bound_ms`. |
+| `--prefill-bound-ms 1000` | On M1/M2, bound each prefill GPU command buffer. The default is 2000 ms (`SPLASH_PREFILL_BOUND_MS`). After a macOS display-stall abort (`ImpactingInteractivity`), the engine switches to bounding whole commands, then halves the bound on subsequent aborts down to 500 ms. `--prefill-mode full` disables the time bound. `/status` reports the bound as `scheduler.prefill_bound_ms`. |
 | `--cached-states exact` | Cache recurrent states unquantized. Default: INT8. |
 | `--activations bf16` | Use BF16 activations. |
 | `--disable-ane` | Prefill on the GPU alone. |
-| `--ane-ffn-share 0.35 --ane-ffn-minimum-rows 520` | Set the Neural Engine's share of the prefill FFN and the least rows it takes. By default Splash calibrates the shares for one and two steps. On M1/M2 a fixed share defaults to 256 rows. A share of `0` keeps the FFN on the GPU. |
+| `--ane-ffn-share 0.35 --ane-ffn-minimum-rows 520` | On M1/M2, set the Neural Engine's share of the prefill FFN and the least rows it takes. Splash calibrates by default. A fixed share defaults to 256 rows. A share of `0` keeps the FFN on the GPU. |
 | `--max-cache-disk 16G` | Cap the SSD cache (auto: up to 32 GiB). Use `0` to disable. |
 | `--persistent-cache` | Keep the SSD cache across restarts. Off by default. |
 

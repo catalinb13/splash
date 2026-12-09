@@ -1616,9 +1616,10 @@ def main():
             pending_limit=args.queue_size,
         )
         runtime.on_warming = warming
-        runtime.command_after_failure = _shorter_prefill_after_display_stall(
-            args, model_root
-        )
+        if serve_options.apple7_or_8():
+            runtime.command_after_failure = _shorter_prefill_after_display_stall(
+                args, model_root
+            )
         runtime.start()
         # Imported here, while the engine loads: transformers takes 0.35-0.75 s.
         from transformers import AutoTokenizer

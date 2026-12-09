@@ -175,7 +175,7 @@ def option_report(engine_facts):
     needs = {
         option.flag: option.needs
         for option in serve_options.SERVE_OPTIONS
-        if option.needs is not None
+        if option.available() and option.needs is not None
     } | LAUNCHER_NEEDS
     report = {}
     for family in FAMILIES:

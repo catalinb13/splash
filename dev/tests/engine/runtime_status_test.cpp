@@ -116,6 +116,7 @@ StatusInputs representativeStatus() {
   engine.diskStatePublications = 4;
   engine.stateCaptures = 6;
   engine.captureCuts = 1;
+  engine.scheduler.reportPrefillBound = true;
   engine.scheduler.prefillBatches = 4;
   engine.scheduler.prefillRows = 4096;
   engine.scheduler.decodeBatches = 4;

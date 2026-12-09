@@ -151,18 +151,18 @@ struct ServeSettingsTests {
 
     @Test func sendsNeuralEngineOverridesWhenATargetCanUseThem() {
         var options = ServeSettings(values: ["--ane-ffn-minimum-rows": "520"])
-        #expect(!options.serveArguments(model: "a/b").contains("--ane-ffn-minimum-rows"))
+        #expect(!options.serveArguments(model: "a/b", options: LaunchOption.options(apple7Or8: true)).contains("--ane-ffn-minimum-rows"))
         options["--ane-ffn-share"] = "0.35"
-        #expect(Array(options.serveArguments(model: "a/b").suffix(4))
+        #expect(Array(options.serveArguments(model: "a/b", options: LaunchOption.options(apple7Or8: true)).suffix(4))
             == ["--ane-ffn-share", "0.35", "--ane-ffn-minimum-rows", "520"])
-        #expect(!options.usable(by: Self.moe).serveArguments(model: "a/b").contains("--ane-ffn-share"))
+        #expect(!options.usable(by: Self.moe).serveArguments(model: "a/b", options: LaunchOption.options(apple7Or8: true)).contains("--ane-ffn-share"))
     }
 
     /// An option the others leave no effect says what it lacks.
     @Test func aDimmedOptionSaysWhatItNeeds() {
         let off = ServeSettings(values: ["--max-cache-disk": "0", "--language-only": "true", "--disable-ane": "true"])
         let ssd = "Needs the SSD cache (SSD Cache Size not Off)."
-        #expect(LaunchOption.all.filter { !$0.applies(off) }.map { [$0.flag, $0.lacks(off)] } == [
+        #expect(LaunchOption.options(apple7Or8: true).filter { !$0.applies(off) }.map { [$0.flag, $0.lacks(off)] } == [
             ["--sparse-kv-memory", ssd], ["--max-cache-disk-writes", ssd], ["--cache-history-spacing", ssd],
             ["--persistent-cache", ssd],
             ["--cache-dir", "Needs Keep after stopping on. \(ssd)"],
@@ -173,10 +173,10 @@ struct ServeSettingsTests {
             ["--ane-ffn-minimum-rows", "Needs Neural Engine for long prompts on. Needs a Neural Engine share."],
         ])
         // Only what it lacks.
-        let cacheDir = LaunchOption.all.first { $0.flag == "--cache-dir" }
+        let cacheDir = LaunchOption.options(apple7Or8: true).first { $0.flag == "--cache-dir" }
         #expect(cacheDir?.lacks(ServeSettings(values: ["--persistent-cache": "true", "--max-cache-disk": "0"])) == ssd)
         let all = ServeSettings(values: ["--persistent-cache": "true", "--served-model-name": "a", "--ane-ffn-share": "0.35"])
-        #expect(LaunchOption.all.allSatisfy { $0.applies(all) && $0.lacks(all) == nil })
+        #expect(LaunchOption.options(apple7Or8: true).allSatisfy { $0.applies(all) && $0.lacks(all) == nil })
     }
 
     /// Flint's options, as the runtime reports its family: no vision, recurrent state, PLE table,

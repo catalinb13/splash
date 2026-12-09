@@ -137,7 +137,6 @@ struct NativeArguments final {
 // and inspects the model the directory, its model root, holds. Throws
 // UsageError for a command line it refuses and ModelRootError for the model
 // root it names.
-[[nodiscard]] NativeArguments parseNativeArguments(int argc,
-                                                   const char *const *argv);
+[[nodiscard]] NativeArguments parseNativeArguments(int argc, const char *const *argv, bool apple7Or8);
 
 } // namespace splash::engine

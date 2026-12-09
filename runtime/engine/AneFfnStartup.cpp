@@ -152,6 +152,12 @@ std::optional<std::string> failed(const AneFfnModel &model, const std::function<
   }
 }
 
+void limitChannels(const AneFfnModel &model, uint32_t &most) {
+  most = ops::AneFfn::limitedUnits(model.units);
+  logLine("The Neural Engine refused the FFN split's functions of more than ", grouped(ops::AneFfn::kMostAneChannels),
+          " channels; the split takes ", most, " of its ", model.units, " units at most.");
+}
+
 // `step`, which compiles a split that gives the ANE `aneUnits` within
 // `most`, run again with `most` the units within ops::AneFfn::kMostAneChannels
 // where the Neural Engine refuses it and those were more, before the refusal
@@ -160,11 +166,9 @@ template <class Step> auto withinLimit(const AneFfnModel &model, uint32_t &most,
   try {
     return step();
   } catch (const ane::Refused &) {
-    if (std::min(aneUnits, most) <= ops::AneFfn::limitedUnits(model.units)) throw;
+    if (model.simdgroupMma || std::min(aneUnits, most) <= ops::AneFfn::limitedUnits(model.units)) throw;
   }
-  most = ops::AneFfn::limitedUnits(model.units);
-  logLine("The Neural Engine refused the FFN split's functions of more than ", grouped(ops::AneFfn::kMostAneChannels),
-          " channels; the split takes ", most, " of its ", model.units, " units at most.");
+  limitChannels(model, most);
   return step();
 }
 
@@ -261,8 +265,8 @@ AneFfnStart decide(const AneFfnModel &model, const AneFfnSetting &setting, Reque
   if (given) {
     logLine("Setting up the Neural Engine FFN split (splash serve --disable-ane keeps the FFN on the GPU).");
     const auto started = AwakeClock::now();
-    const uint32_t pipelineRows = !twoSteps ? 0 : mma ? std::max(givenRows, 2 * ops::AneFfn::kMmaMinimumRows)
-                                                      : ops::AneFfn::kTwoStepRows;
+    const uint32_t pipelineRows =
+        !twoSteps ? 0 : mma ? std::max(givenRows, 2 * ops::AneFfn::kMmaMinimumRows) : ops::AneFfn::kTwoStepRows;
     ops::AneFfn::Rows rows{givenRows == pipelineRows ? 0 : givenRows, pipelineRows};
     uint32_t units = *given;
     const auto shares = [&] { return ops::AneFfn::Shares{rows.oneStep ? units : 0, rows.twoSteps ? units : 0}; };
@@ -271,10 +275,11 @@ AneFfnStart decide(const AneFfnModel &model, const AneFfnSetting &setting, Reque
     const auto prepare = [&] { return model.prepare(shares(), rows, false); };
     std::optional<std::string> reason =
         failed(model, cancelled, [&] { prepared = withinLimit(model, units, units, prepare); }, refused);
+    // On Apple7/8 the given share stays fixed when the split switches to one step.
     if (reason && mma && rows.twoSteps) {
       logWarning("Neural Engine FFN split cannot run two steps (", *reason, "); its chunks run one at a time.");
       rows = {givenRows, 0};
-      reason = failed(model, cancelled, [&] { prepared = withinLimit(model, units, units, prepare); }, refused);
+      reason = failed(model, cancelled, [&] { prepared = prepare(); }, refused);
     }
     if (reason) return gpuAlone(Kind::Unavailable, *reason, contextWith(*given), model.plannedBytes(*given));
     AneFfnStart start = planned(*given, Kind::Split,
@@ -410,9 +415,10 @@ AneFfnFinished finishAneFfn(const AneFfnModel &model, const AneFfnStart &start, 
       return ane_ffn::choose(fitted, alone, model.units, most);
     };
     const std::string layer = " ms per " + std::to_string(ops::AneFfn::kMaximumRows) + "-row FFN layer";
+    unsigned gaveWay = 0; // two steps the Neural Engine refused: a start of no gain keeps them (Calibration)
     const auto noGain = [&](std::string reason) {
-      return finished(Kind::NoGain, std::move(reason) + " (calibrated in " + secondsSince(started) +
-                                        "; the next start calibrates again)");
+      return finished(Kind::NoGain, std::move(reason) + " (calibrated in " + secondsSince(started) + "; " +
+          (gaveWay ? keep(ane_ffn::refused(calibration)) : "the next start calibrates again") + ")");
     };
     const ane_ffn::Model fitted = ane_ffn::fit(timings.low, timings.high);
     const std::optional<uint32_t> first = choice(fitted, timings.gpuAlone);
@@ -425,9 +431,11 @@ AneFfnFinished finishAneFfn(const AneFfnModel &model, const AneFfnStart &start, 
                                       ? choice(pipelined, pipelinedAlone) : std::nullopt;
     if (!first && !two)
       return noGain("no Neural Engine split beats its " + fixed(timings.gpuAlone) + layer + " by enough");
-    // The program uses one step's fitted units, or two steps' if only they gain.
+    // One step's units name the program, two steps' where one step's fit
+    // chooses none: its one-step functions then serve where their chunks gain.
     const uint32_t units = first ? *first : *two;
-    // Both kinds use one program, which times its one-step functions before splitting.
+    // One program serves both kinds of command (ops::AneFfn::programRows),
+    // its one-step functions timed on it before its split is made.
     const auto sharesAt = [&](uint32_t aneUnits) {
       return ops::AneFfn::Shares{within(aneUnits), within(two.value_or(0))};
     };
@@ -460,14 +468,19 @@ AneFfnFinished finishAneFfn(const AneFfnModel &model, const AneFfnStart &start, 
     AneFfnPrepared prepared;
     const auto fittedTwo = two;
     const auto givingWay = mma && first && two ? AwakeClock::now() : AwakeClock::time_point{};
-    unsigned gaveWay = 0;
     std::string refusedFor;
     for (;;) {
       try {
         prepared = timedSplit(units);
         break;
       } catch (const ane::Refused &error) {
-        if (!mma || !first || !two || (cancelled && cancelled()) || !model.healthy()) throw;
+        if (!mma || (cancelled && cancelled()) || !model.healthy()) throw;
+        if (!first || !two) {
+          // Try the channel cap once after the two-step give-way has run its course.
+          if (sharesAt(units).most() <= ops::AneFfn::limitedUnits(model.units)) throw;
+          limitChannels(model, most);
+          continue;
+        }
         refusedFor = secondsSince(givingWay);
         ++gaveWay;
         const std::string at = shareOf(*two);

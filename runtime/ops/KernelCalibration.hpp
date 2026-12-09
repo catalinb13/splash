@@ -648,6 +648,7 @@ inline constexpr ProjectionCalibration kApple7Projection{
     .sixteenRowWaves = 0,
     // fp32-only matrix operations: bf16 activations in decode and prefill.
     .decodeInt8FromRows = kNever,
+    .prefillDecodeTileRows = GGUF_ROW_GROUP_ROWS,
     .prefillInt8 = false,
     .prefillSplits = kMmaPrefillTiers,
     .decodePrefillSplits = kMmaDecodePrefillSplits,

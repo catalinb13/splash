@@ -655,6 +655,7 @@ void Linear::addGgufPrefill(metal::CommandGraph &graph, const LinearBuffers &b,
     return;
   }
   if (w.epilogue == LinearEpilogue::HyperMix) {
+    if (useMma) throw std::invalid_argument("the fused prefill mix requires the tensor tile");
     const std::vector<QuantizedSegment> &segments = p.blocks().segments;
     if (segments.size() != 1 || p.planeInputs())
       throw std::invalid_argument("hyper-connection mix takes a single quantized segment of whole rows");
@@ -1068,7 +1069,8 @@ bool Linear::takesHyperMix(const LinearPlan &plan, const Projection &p) noexcept
   const LinearTile tile = config.tile;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
   return (tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix || tile == LinearTile::GgufPrefill) &&
-         config.splits == 1 && plan.input() == LinearInput::Plain && plan.destination() == FloatOutput::BFloat16 &&
+         !config.mmaPrefill && config.splits == 1 && plan.input() == LinearInput::Plain &&
+         plan.destination() == FloatOutput::BFloat16 &&
          segments.size() == 1 && !segments.front().isFloat() && !p.planeInputs() &&
          p.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS) == 0;
 }

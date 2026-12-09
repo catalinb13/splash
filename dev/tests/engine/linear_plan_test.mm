@@ -1473,6 +1473,26 @@ void decodeInt8Setting(metal::MetalBackend &backend) {
   require(int8, "no decode plan of a rotated PQ2_0 projection takes int8 activations with them on");
 }
 
+void shapePlanningLeavesPrecisionUnchanged() {
+  ProjectionShape rotated = blockProjection(8192, 5120, 1, GGUF_FMT_PQ20).shape();
+  rotated.rotated = true;
+  const Projection affine = blockProjection(5120, 17408, 1, GGUF_FMT_AF4G64);
+  for (const auto [family, cores] : {std::pair{10U, 16U}, {11U, 12U}}) {
+    const ExecutionPlans plans(simulatedDevice(family, cores), Int8Activations::On);
+    const auto line = [&] { return plans.activationsDescription(kv::Layout{1, 2, 256}, 8, 0, {}, {}); };
+    constexpr uint32_t rows = 16, prefillRows = 2048;
+    require(selectProjection(plans.calibration(), Int8Activations::On, StepKind::Decode,
+                             {{rotated.outputSize, rotated.inputSize}, rows}, unitFormats(rotated)).decodeInt8,
+            "the rotated shape must select an int8 tile for the sizing check");
+    (void)plans.decodeLinear().storageRows(rows, rotated);
+    (void)plans.linear().storageRows(prefillRows, affine.shape());
+    require(line() == "auto, bf16 throughout for this model on this GPU", "sizing changed the precision line: " + line());
+    require(plans.linear().plan(affine, prefillRows).configuration().tile == LinearTile::GgufPrefillInt8 &&
+                line() == "auto, int8 in prefill chunks of more than 64 rows",
+            "the prefill plan's int8 tile was not named: " + line());
+  }
+}
+
 // The start's precision line names a rotated PQ2_0 unit's int8 decode tiles
 // by the plans that took them (ExecutionPlans::activationsDescription): none
 // before any plan; "in decode" once a decode step's 16-row plan took them; a
@@ -1896,6 +1916,9 @@ void apple7PrefillSplits() {
     for (const uint32_t cores : {10U, 12U, 16U, 32U, 40U}) {
       const Linear linear = gpu(family, cores);
       for (const uint32_t rows : {65U, 128U, 384U, 1024U, 2048U}) {
+        // Chunks within the device's decode-tile rows run the decode tiles,
+        // which split (#1095: Apple9's of 65 to 128 rows).
+        if (rows <= linear.calibration().projection.prefillDecodeTileRows) continue;
         const LinearPlan plan = linear.plan(hcDown, rows, LinearEpilogue::None);
         require(plan.configuration().splits == 1 && plan.scratchSize().partials == 0 &&
                     plan.scratchSize().counters == 0,
@@ -2274,6 +2297,7 @@ int main(int argc, char **argv) {
     chunkRowPlans();
     sideBySidePlans();
     prefillInt8Rule();
+    shapePlanningLeavesPrecisionUnchanged();
     apple7PrefillSplits();
     apple7DecodePrefillSplits();
     apple7DecodePasses();

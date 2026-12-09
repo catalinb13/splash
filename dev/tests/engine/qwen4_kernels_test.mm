@@ -716,7 +716,8 @@ void hyperMixUpTest(MetalBackend &backend, bool exact) {
       }
       for (const uint32_t rows : kPrefillRows) {
         for (const ops::LinearConfig &config : planned(prefill, up, rows)) cases.emplace_back(rows, config);
-        cases.emplace_back(rows, ops::LinearConfig{.tile = ops::LinearTile::GgufPrefill});
+        if (!prefill.calibration().simdgroupMma)
+          cases.emplace_back(rows, ops::LinearConfig{.tile = ops::LinearTile::GgufPrefill});
       }
       for (const auto &[rows, config] : cases) {
         const ops::LinearMatrix matrix{width, rank};
@@ -751,7 +752,7 @@ void hyperMixUpTest(MetalBackend &backend, bool exact) {
                   << ")\n";
       }
     }
-  check(ok && prefillRuns, "hyper mix fused into the up projection: rows " +
+  check(ok && (prefillRuns || prefill.calibration().simdgroupMma), "hyper mix fused into the up projection: rows " +
                                std::string(exact ? "bit for bit" : "close to (instrumented)") + " the mix apart, " +
                                std::to_string(runs) + " plans, " + std::to_string(prefillRuns) +
                                " on the prefill tile");

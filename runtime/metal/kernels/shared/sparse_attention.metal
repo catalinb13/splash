@@ -330,6 +330,8 @@ SGF_SPARSE_SPLIT(attention_q8_sparse_sgf_kv2_g8_vt, 2, 8, int8_t)
 SGF_SPARSE_SPLIT(attention_bf16_sparse_sgf_kv2_g8_vt, 2, 8, bfloat)
 SGF_SPARSE_LOCATED_SPLIT(attention_q8_sparse_located_sgf_kv2_g8_vt, 2, 8, int8_t)
 SGF_SPARSE_LOCATED_SPLIT(attention_bf16_sparse_located_sgf_kv2_g8_vt, 2, 8, bfloat)
+SGF_SPARSE_SPLIT(attention_nvfp4_sparse_sgf_kv2_g8_vt, 2, 8, SplashKvNvfp4)
+SGF_SPARSE_LOCATED_SPLIT(attention_nvfp4_sparse_located_sgf_kv2_g8_vt, 2, 8, SplashKvNvfp4)
 #undef SGF_SPARSE_LOCATED_SPLIT
 #undef SGF_SPARSE_SPLIT
 #undef SGF_SPARSE_SPLIT_BODY

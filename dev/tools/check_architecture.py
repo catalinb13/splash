@@ -467,8 +467,10 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # arguments to the model's options (RuntimeResources::suffixDraftBytes_,
 # incoai/splash#1061). 36,392 adds 60 for the opt-in FP16 Neural Engine
 # prefill mixer offload's engine plumbing (RuntimeResources::aneMixer,
-# paperniuk/splash#142).
-ENGINE_LINE_BUDGET = 36_392
+# paperniuk/splash#142). 36,665 adds 273 for paperniuk 1.8.0-m1's merge: the
+# #136/#137 heartbeat and ANE give-way counting, the ANE channel cap, and the
+# Apple7/8 gate, scheduler-bound, status-field and KV-runway plumbing.
+ENGINE_LINE_BUDGET = 36_665
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(

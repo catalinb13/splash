@@ -1,3 +1,4 @@
+#include "AppleSevenEight.hpp"
 #include "AwakeClock.hpp"
 #include "LegacyWeightCache.hpp"
 #include "StderrLine.hpp"
@@ -152,14 +153,16 @@ void printUsage(std::string_view executable) {
       " [--kv-cold-codec none|q4|hevc10] [--kv-cold-quality QUALITY]"
       " [--max-cache-disk-writes BYTES] [--cache-history-spacing TOKENS]"
       " [--idle-release SECONDS|off] [--idle-sleep prevent|allow] [--ane on|off]"
-      " [--ane-ffn-share SHARE] [--ane-ffn-minimum-rows ROWS] [--ane-calibration again]"
       " [--activations auto|bf16] [--weights original|auto] [--relaunch-context TOKENS]"
       " [--ple-memory BYTES|auto|off] [--ple-file-cache on|off]"
       " [--expert-memory BYTES|auto|off] [--sparse-kv-memory BYTES|auto]"
       " [--kv-spill always] [--verify-rows auto|all] [--suffix-draft BYTES]"
-      " [--prefill-mode bounded|full] [--prefill-bound-ms MILLISECONDS]"
-      " [--prefill-bound-scope buffer|command] [--contended-prefill-rows ROWS]"
-      " [--max-concurrent-requests REQUESTS]");
+      " [--max-concurrent-requests REQUESTS]" +
+      (metal::hostUsesApple7Or8()
+           ? " [--ane-ffn-share SHARE] [--ane-ffn-minimum-rows ROWS] [--ane-calibration again]"
+             " [--prefill-mode bounded|full] [--prefill-bound-ms MILLISECONDS]"
+             " [--prefill-bound-scope buffer|command] [--contended-prefill-rows ROWS]"
+           : ""));
   writeStderrLine("       " + command + " model-check mlx-affine none|safetensors CONFIG [SHARDS] [DRAFT_CONFIG]");
   writeStderrLine("       " + command + " model-check gguf none|gguf CONFIG GGUF_HEADERS [DRAFT_CONFIG]");
   writeStderrLine("       " + command + " vision-check mlx-affine|gguf safetensors|gguf CONFIG ROOT");
@@ -335,7 +338,7 @@ int serveNative(int argc, char **argv) {
 
   std::unique_ptr<engine::ServingRuntime> runtime;
   try {
-    const engine::NativeArguments arguments = engine::parseNativeArguments(argc, argv);
+    const engine::NativeArguments arguments = engine::parseNativeArguments(argc, argv, metal::hostUsesApple7Or8());
     pressureMonitor.emplace(transport.controlNotifier());
     engine::StartupRetryWindow recovery(supervision::kStartRetryWindow);
     bool reportedRecoveryWait = false;
