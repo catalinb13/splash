@@ -91,9 +91,10 @@ if [ "$BIND" = local ] && [ -z "${SPLASH_HOST:-}" ]; then
 fi
 
 # ANE mixer prefill offload (paperniuk#142): +10.8% cold-prefill throughput
-# measured on this M1 Max (657 -> 728 tok/s at 69K tokens); warm-cache turns
-# unaffected. SPLASH_ANE_MIXER=0 turns it off.
-export SPLASH_ANE_MIXER="${SPLASH_ANE_MIXER:-1}"
+# measured on this M1 Max (657 -> 728 tok/s at 69K tokens), but defaulted
+# OFF 2026-12-09 after garbled tool calls in a long session (under
+# investigation); set SPLASH_ANE_MIXER=1 to re-enable.
+export SPLASH_ANE_MIXER="${SPLASH_ANE_MIXER:-0}"
 cd "$ROOT"
 exec "$PY" -u install/launcher.py serve \
   --model unsloth/Qwen4-35B-A3B-GGUF --model-dir "$MODEL" --draft-model "$DRAFT" \
