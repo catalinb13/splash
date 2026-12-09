@@ -22,6 +22,7 @@
 #include "engine/Protocol.hpp"
 #include "engine/ReleasableMemory.hpp"
 #include "metal/MetalBackend.hpp"
+#include "ops/AneMixer.hpp"
 #include "ops/ExecutionPlans.hpp"
 
 #include <condition_variable>
@@ -405,7 +406,8 @@ private:
                    std::unique_ptr<DiskSpace> diskSpace,
                    std::unique_ptr<KvPool> kvPool,
                    std::unique_ptr<engine::Cache> cache,
-                   AneFfnStart aneFfn, kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
+                   AneFfnStart aneFfn, std::unique_ptr<ops::AneMixer> aneMixer,
+                   kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
                    std::unique_ptr<model::KvBlockCache> blockCache,
                    std::unique_ptr<model::KvHistoryStream> historyStream, bool spillAlways,
                    model::VerifyRows verifyRows, uint64_t suffixDraftBytes);
@@ -437,6 +439,7 @@ private:
   std::unique_ptr<KvPool> kvPool_;
   std::unique_ptr<engine::Cache> cache_;
   std::unique_ptr<ops::AneFfn> aneFfn_;
+  std::unique_ptr<ops::AneMixer> aneMixer_;
   // A spill-capable target's readers of its spilled KV; none for another.
   std::unique_ptr<model::KvBlockCache> blockCache_;
   std::unique_ptr<model::KvHistoryStream> historyStream_;

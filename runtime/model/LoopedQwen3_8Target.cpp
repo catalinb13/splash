@@ -120,7 +120,7 @@ QwenTargetScratchBytes LoopedQwen3_8Target::allocatedScratchBytes() const noexce
 std::vector<metal::MetalBuffer> LoopedQwen3_8Target::addPrefill(metal::CommandGraph &graph,
                                                                 std::span<const QwenTargetPrefillChunk> chunks,
                                                                 const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                                                QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
+                                                                QwenPrefillLayers layers, ops::AneFfn *aneFfn, ops::AneMixer *) {
   std::vector<LoopedPrefillStep> steps = prefillSteps<LoopedPrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
   for (uint32_t i = 0; i < steps.size(); ++i) {
     LoopedPrefillStep &step = steps[i];

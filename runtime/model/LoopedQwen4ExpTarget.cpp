@@ -198,7 +198,7 @@ std::vector<uint32_t> LoopedQwen4ExpTarget::verifyTableRows(const ops::LaneRows 
 std::vector<metal::MetalBuffer> LoopedQwen4ExpTarget::addPrefill(metal::CommandGraph &graph,
                                                                  std::span<const QwenTargetPrefillChunk> chunks,
                                                                  const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                                                 QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
+                                                                 QwenPrefillLayers layers, ops::AneFfn *aneFfn, ops::AneMixer *) {
   std::vector<LoopedPrefillStep> steps = prefillSteps<LoopedPrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
   const std::vector<uint32_t> offsets = indexOffsets(kv, geometry_.kvLayout.attentionLayers);
   const bool begins = !layers.first;

@@ -42,7 +42,8 @@ public:
   [[nodiscard]] std::vector<metal::MetalBuffer> addPrefill(metal::CommandGraph &graph,
                                                            std::span<const QwenTargetPrefillChunk> chunks,
                                                            const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn) override;
+                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn,
+                                                           ops::AneMixer *aneMixer) override;
   // The hidden rows are the output norm of the final mix, which the head
   // reads as they are; its logits take the family's finish.
   void addHeadBatch(metal::CommandGraph &graph, metal::MetalBuffer hidden, metal::MetalBuffer finalHidden,
@@ -81,6 +82,12 @@ private:
     std::optional<ops::RelativeAttentionPlan> fullAttention{};
     std::optional<ops::RelativeAttentionPlan> slidingAttention{};
     ops::LayoutRows layoutRows{};
+  };
+  struct Gate final {
+    uint32_t message = 0;
+    uint32_t column = 0;
+    ops::NormWeights norm;
+    metal::MetalBuffer output;
   };
 
   // With the first application, the embedding's rows through the token
@@ -126,12 +133,6 @@ private:
   // One of an application's message gates: `message` (0 to 3: q, k, v, FFN)
   // of its fp32 mix rows, query `column`'s, by its message, into `output`
   // through `norm`.
-  struct Gate final {
-    uint32_t message = 0;
-    uint32_t column = 0;
-    ops::NormWeights norm;
-    metal::MetalBuffer output;
-  };
   // The application's gates `gates` of its mix rows of `queries` queries, one
   // call (ops::MessageGate::add), which reads the mixes' rows normalized
   // where the mixes wrote them (ops::MessageGate::readsNormalized).

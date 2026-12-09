@@ -366,7 +366,7 @@ void Linear::addGguf(metal::CommandGraph &graph, const LinearBuffers &b,
     std::erase_if(weights.segments, [](const QuantizedSegment &s) { return s.isFloat(); });
     std::optional<Projection> quantized;
     if (!weights.segments.empty()) {
-      quantized.emplace(p.outputSize, p.inputSize, std::move(weights));
+      quantized.emplace(Projection::sparse(p.outputSize, p.inputSize, std::move(weights)));
       quantized->rotation = p.rotation;
     }
     if (quantized && !gate && plan.configuration().tile == LinearTile::GgufColumn) {

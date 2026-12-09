@@ -465,8 +465,10 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # (NativeArguments; incoai/splash#921, merged here). 36,332 adds 59 for
 # --suffix-draft's byte cap and its engine plumbing, carried from the native
 # arguments to the model's options (RuntimeResources::suffixDraftBytes_,
-# incoai/splash#1061).
-ENGINE_LINE_BUDGET = 36_332
+# incoai/splash#1061). 36,392 adds 60 for the opt-in FP16 Neural Engine
+# prefill mixer offload's engine plumbing (RuntimeResources::aneMixer,
+# paperniuk/splash#142).
+ENGINE_LINE_BUDGET = 36_392
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(

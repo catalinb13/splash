@@ -1531,7 +1531,11 @@ struct MetalBackend::Impl {
                 @autoreleasepool {
                     const auto started = AwakeClock::now();
                     try {
-                        created[index].pipeline = createPipeline(device, library, requested[index].name,
+                        id<MTLLibrary> sourceLibrary =
+                            requested[index].name == "host_step_wait"
+                                ? loadLibrary(device, hostStepLibraryPath)
+                                : library;
+                        created[index].pipeline = createPipeline(device, sourceLibrary, requested[index].name,
                                                                  requested[index].constants, staged);
                     } catch (...) {
                         created[index].failure = std::current_exception();
