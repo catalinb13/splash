@@ -1,11 +1,12 @@
 #!/bin/bash
 # Qwen4-35B-A3B on Splash with the omp harness LoRA adapter applied at run time
-# (`--lora`, incoai/splash#786): the PEFT adapter of
-# harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview, trained with GRPO under
-# Oh My Pi at reasoning effort xhigh. The adapter updates W x + (alpha/r) B (A x)
-# on the 10 full-attention layers' q/k/v/o with W as quantized and A, B in BF16;
-# it is not merged into the GGUF (a Q8_0 weight cannot carry a 0.3-LSB update:
-# measured, the merged delta keeps a cosine of 0.09).
+# (`--lora`, incoai/splash#786): wolfiesch/Qwen4-35B-A3B-omp-v3-lora (rank 16,
+# alpha 32), applied at run time as W x + (alpha/r) B (A x) with W as quantized
+# and A, B in BF16; it is not merged into the GGUF (a Q8_0 weight cannot carry
+# a sub-LSB update). The adapter updates the full-attention layers' q/k/v/o,
+# every GDN layer's in_proj_qkv/z and out_proj, and every layer's shared
+# expert gate/up/down (the shared expert runs as a dense FFN beside the MoE
+# passes while its segments are zeroed, model/LoraAdapter).
 #
 # A variant of serve-qwen4-tailscale.sh, which stays as it is: this one serves
 # the adapted model alone, as the adapter wants the training sampling
@@ -21,9 +22,9 @@
 #           recommended then: SPLASH_API_KEY).
 # SPLASH_HOST overrides the address; SPLASH_PORT the port.
 #
-# The loop adapter (`SPLASH_LOOP=1`) is deliberately not combined: the adapter
-# was trained on the stock 40-layer model, the loop runs layers 12-27 three
-# times a token. Pass SPLASH_LOOP=1 to try the combination anyway.
+# Looping stays off: --loop-adapter is never passed. The v3 adapter was
+# trained on the stock 40-layer model, and the loop runs layers 12-27 three
+# times a token; the previous harness adapter is not served either.
 #
 # Sampling defaults: temperature 1.0 (the eval's), top_p 0.95, top_k 20,
 # min_p 0.05; reasoning effort xhigh, the effort of training and evaluation;
@@ -43,8 +44,7 @@ ROOT=/Users/pc/src/splash
 PY="/Users/pc/Library/Application Support/Splash-M1/1.7.6-m1/python/bin/python3"
 MODEL=/Users/pc/models/qwen4-model
 DRAFT=/Users/pc/models/Qwen4-35B-A3B-Dflash2
-LOOP=/Users/pc/models/Qwen4-35B-A3B-loop-t3
-LORA=/Users/pc/models/Qwen4-35B-A3B-omp-adapted
+LORA=/Users/pc/models/Qwen4-35B-A3B-omp-v3-lora
 TS_IP=${SPLASH_TS_IP:-100.115.210.110}
 TS_HOST=${SPLASH_TS_HOST:-PCs-MacBook-Pro}
 BIND=${SPLASH_BIND:-local}
@@ -83,14 +83,11 @@ if [ "$BIND" = local ] && [ -z "${SPLASH_HOST:-}" ]; then
   fi
 fi
 
-LOOP_FLAGS=()
-if [ "${SPLASH_LOOP:-0}" = "1" ]; then LOOP_FLAGS=(--loop-adapter "$LOOP"); fi
 cd "$ROOT"
 exec "$PY" -u install/launcher.py serve \
   --model unsloth/Qwen4-35B-A3B-GGUF --model-dir "$MODEL" --draft-model "$DRAFT" \
   --lora "$LORA" \
-  "${LOOP_FLAGS[@]}" \
-  --language-only --no-webui \
+    --language-only --no-webui \
   --host "$BIND_ADDR" --port "$PORT" \
   "${HOST_FLAGS[@]}" \
   ${SPLASH_API_KEY:+--api-key "$SPLASH_API_KEY"} \

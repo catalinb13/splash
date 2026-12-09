@@ -266,7 +266,7 @@ LinearConfig stagedProjection(const KernelCalibration &calibration, StepKind ste
                     : splitsFor(p.registerSplits, n, k, w.rows, unit.weightBits16, cores).splits;
     return {.tile = LinearTile::GgufRegister, .splits = splits, .oneGateUpPass = onePassPair, .fp32Table = true};
   }
-  if (unit.registerTakes &&
+  if (unit.registerTakes && w.rows <= kMaximumRegisterRows &&
       registers(p.decodeRegister, unit.formatClass, tiles, (onePass ? 2 : 1) * uint64_t{n / GGUF_TILE_COLUMNS},
                 cores))
     return {.tile = LinearTile::GgufRegister,
