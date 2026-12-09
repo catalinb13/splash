@@ -86,7 +86,7 @@ assert (
     and sys.byteorder == "little"
 )
 assert _HEADER.size == FRAME_HEADER_BYTES
-assert _REQUEST.size == 122
+assert _REQUEST.size == 126
 assert _IMAGE_SPAN.size == 40
 assert _READY.size == 21
 assert _START.size == 27

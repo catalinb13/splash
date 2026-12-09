@@ -50,7 +50,8 @@ public:
                                                            QwenPrefillLayers layers, ops::AneFfn *aneFfn) override;
   void addInsideCapture(metal::CommandGraph &graph, metal::MetalBuffer auxiliaryIn,
                         metal::MetalBuffer captured) const override;
-  void prepareVerifyLane(uint32_t lane, uint64_t position, const QwenTargetRequest &request) override;
+  void prepareVerifyLane(uint32_t lane, uint64_t position, const QwenTargetRequest &request,
+                                 std::span<const uint32_t> path) override;
   void addHeadBatch(metal::CommandGraph &graph, metal::MetalBuffer hidden, metal::MetalBuffer finalHidden,
                     metal::MetalBuffer logits, uint32_t rows, ops::LinearScratch scratch) const override;
   void addVerifyInput(metal::CommandGraph &graph, const QwenVerifyInput &input) const override;

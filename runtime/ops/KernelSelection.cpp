@@ -226,7 +226,7 @@ LinearConfig stagedProjection(const KernelCalibration &calibration, StepKind ste
             .splits = gridTierSplits(grid, k, cores, decodeDeep ? decode.tiers : p.prefillSplits),
             .mmaPrefill = true};
   }
-  if (w.rows > decodeTileRows(step) && !calibration.simdgroupMma) return {.tile = LinearTile::GgufPrefill};
+  if (w.rows > decodeTileRows(p, step) && !calibration.simdgroupMma) return {.tile = LinearTile::GgufPrefill};
   const uint32_t tiles = tableTiles(w.rows);
   const bool gateUp = w.epilogue == LinearEpilogue::GateUp,
              onePass = gateUp && unit.oneFormat && cores >= p.onePassFromCores && w.rows <= kMaximumPairRows;

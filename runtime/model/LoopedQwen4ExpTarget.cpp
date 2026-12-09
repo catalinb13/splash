@@ -669,8 +669,9 @@ void LoopedQwen4ExpTarget::addInsideCapture(metal::CommandGraph &graph, metal::M
   addCaptureHistory(graph, steps_.prefillScratch(0), 0, std::move(auxiliaryIn), {.row = 1, .auxiliary = captured});
 }
 
-void LoopedQwen4ExpTarget::prepareVerifyLane(uint32_t lane, uint64_t position, const QwenTargetRequest &request) {
-  steps_.prepareVerifyLane(lane, position, request);
+void LoopedQwen4ExpTarget::prepareVerifyLane(uint32_t lane, uint64_t position, const QwenTargetRequest &request,
+                                                  std::span<const uint32_t> path) {
+  steps_.prepareVerifyLane(lane, position, request, path);
 }
 
 void LoopedQwen4ExpTarget::addVerifyInput(metal::CommandGraph &graph, const QwenVerifyInput &input) const {
