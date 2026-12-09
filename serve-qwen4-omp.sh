@@ -26,9 +26,9 @@
 # trained on the stock 40-layer model, and the loop runs layers 12-27 three
 # times a token; the previous harness adapter is not served either.
 #
-# Sampling defaults: temperature 1.0 (the eval's), top_p 0.95, top_k 20,
-# min_p 0.05; reasoning effort xhigh, the effort of training and evaluation;
-# thinking capped at 64k tokens (the eval's per-call output limit).
+# Sampling defaults: temperature 0.9 thinking with answer_temperature 0.6
+# (the phase recipe, same as serve-qwen4-tailscale.sh), top_p 0.95, top_k 20,
+# min_p 0.05; reasoning effort xhigh; thinking capped at 64k tokens.
 #
 # Context 262,144; KV int8; recurrent state fp32; activations bf16; 48G
 # memory budget; PLE (engram, shard 2, Q8_0) row cache auto; prefill bounded
@@ -98,7 +98,7 @@ exec "$PY" -u install/launcher.py serve \
   --idle-release off --ple-memory auto \
   --prefill-mode bounded --prefill-bound-scope buffer \
   --default-reasoning-effort xhigh \
-  --sampling-default temperature=1.0 --sampling-default top_p=0.95 \
+  --sampling-default temperature=0.9 --sampling-default answer_temperature=0.6 --sampling-default top_p=0.95 \
   --sampling-default top_k=20 --sampling-default min_p=0.05 \
   --sampling-default presence_penalty=0.0 --sampling-default repetition_penalty=1.0 \
   --thinking-token-budget 65536 \

@@ -1,3 +1,4 @@
 #!/bin/bash
-# Back-compat wrapper: looping is now the default in serve-qwen4-tailscale.sh.
+# Back-compat alias for serve-qwen4-tailscale.sh. Looping is OFF by default
+# there (SPLASH_LOOP=1 enables it); the wolfie v3 LoRA is on by default.
 exec "$(dirname "$0")/serve-qwen4-tailscale.sh" "$@"

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Qwen4-35B-A3B on Splash 1.7.6-m1 (source build ~/src/splash, branch m1-loop),
 # with Jason Titus's loop adapter OFF by default, exposed on the Tailscale tailnet.
+# wolfiesch/Qwen4-35B-A3B-omp-v3-lora is ON by default (--lora): attention
+# q/k/v/o, GDN in_proj_qkv/z + out_proj, and the shared expert.
 #
 # Loop: incoai/splash#979, Looped-Qwen4-35B-A3B v2.2 mlx/default_t3 (24.5 MB,
 # layers 12-27 three times a token; zero-LoRA bridges whose gates open to
@@ -49,6 +51,7 @@ PY="/Users/pc/Library/Application Support/Splash-M1/1.7.6-m1/python/bin/python3"
 MODEL=/Users/pc/models/qwen4-model
 DRAFT=/Users/pc/models/Qwen4-35B-A3B-Dflash2
 LOOP=/Users/pc/models/Qwen4-35B-A3B-loop-t3
+LORA=/Users/pc/models/Qwen4-35B-A3B-omp-v3-lora
 TS_IP=${SPLASH_TS_IP:-100.115.210.110}
 TS_HOST=${SPLASH_TS_HOST:-PCs-MacBook-Pro}
 LOOP_FLAGS=()
@@ -56,6 +59,7 @@ if [ "${SPLASH_LOOP:-0}" = "1" ]; then LOOP_FLAGS=(--loop-adapter "$LOOP"); fi
 cd "$ROOT"
 exec "$PY" -u install/launcher.py serve \
   --model unsloth/Qwen4-35B-A3B-GGUF --model-dir "$MODEL" --draft-model "$DRAFT" \
+  --lora "$LORA" \
   "${LOOP_FLAGS[@]}" \
   --language-only --no-webui \
   --host "${SPLASH_HOST:-$TS_IP}" --port "${SPLASH_PORT:-8080}" \
